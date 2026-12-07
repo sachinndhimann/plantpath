@@ -827,3 +827,19 @@ def test_free_trial_once_per_signed_in_account(client, monkeypatch):
     assert client.post("/billing/trial").status_code == 400
     monkeypatch.setenv("TRIAL_DAYS", "0")
     assert billing.trial_days() == 0
+
+
+def test_day_portion_keeps_protein_near_estimate():
+    from app.planner import day_portion
+
+    t = {"protein": {"value": 90}, "energy": {"value": 2900}}
+    # Protein-dense meals (60 g, 800 kcal/day): energy wants 3.6 servings, but protein caps it near the estimate.
+    dense = [{"perServing": {"protein": 20, "energy": 270}}] * 3
+    f = day_portion(dense, t, 1.0)
+    assert 90 <= f * 60 <= 90 * 1.15 + 15, f
+    # Light meals: protein floor still wins.
+    light = [{"perServing": {"protein": 16, "energy": 500}}] * 3
+    assert day_portion(light, t, 1.0) * 48 >= 90
+    # Very protein-rich meals shrink below one serving, but not below a real meal.
+    rich = [{"perServing": {"protein": 45, "energy": 500}}] * 3
+    assert 0.75 <= day_portion(rich, t, 1.0) < 1
