@@ -58,3 +58,31 @@ def test_unit_price_and_top_20_ranking():
     assert len(top["Tofu"]) == 20 and top["Tofu"][0]["id"] == "t0"
     md = finder.report_md(top, [], {"Test": "ok"})
     assert "per litre" in md and "per 100 g" in md
+
+
+def test_tofu_and_tempeh_need_no_vegan_wording_but_cheese_does():
+    src = {"name": "Mixed Store", "kind": "shopify", "base": "https://m.example", "vegan_only": False}
+    mk = lambda t: finder.make_candidate(src, title=t, brand="B", url="https://m.example/p/" + t[:4], body="Fresh.", image=None, price="150", mrp=None)
+    assert mk("Firm tofu 200 g")["category"] == "Tofu"
+    assert mk("Tempeh 250 g")["category"] == "Tempeh"
+    assert mk("Cheddar cheese 200 g") is None  # dairy cheese exists, so wording is required
+    vegan = finder.make_candidate(src, title="Cheddar cheese 200 g", brand="B", url="https://m.example/p/c", body="Vegan, dairy-free.", image=None, price="300", mrp=None)
+    assert vegan["category"] == "Cheese"
+
+
+def test_new_categories_and_coverage_table():
+    assert finder.category_for("Peanut butter 340 g") == "Nut & seed butters"
+    assert finder.category_for("Plant protein powder 1 kg") == "Protein powder"
+    md = finder.report_md({}, [], {"S": "ok"}, [{"category": "Nutritional yeast"}])
+    assert "## Coverage" in md and "Tofu" in md and "not in the app yet" in md
+
+
+def test_butter_and_ghee_need_vegan_wording():
+    src = {"name": "Mixed Store", "kind": "shopify", "base": "https://m.example", "vegan_only": False}
+    mk = lambda title, body: finder.make_candidate(src, title=title, brand="B", url="https://m.example/p/" + title[:6], body=body, image=None, price="400", mrp=None)
+    assert mk("Cow ghee 500 ml", "Pure desi ghee.") is None
+    assert mk("Salted butter 100 g", "Creamy butter.") is None
+    assert mk("Vegan butter 200 g", "Plant-based and dairy-free.")["category"] == "Butter & ghee"
+    assert mk("Vegan ghee 250 ml", "Plant-based ghee alternative.")["category"] == "Butter & ghee"
+    assert finder.category_for("Peanut butter 340 g") == "Nut & seed butters"  # not butter & ghee
+    assert finder.category_for("Cocoa butter 100 g") is None

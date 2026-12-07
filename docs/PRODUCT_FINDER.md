@@ -5,10 +5,32 @@ Prices come from the catalogue and the sellers' own listings; some catalogue pri
 
 ## Sources checked today
 
-- Vegan Dukan: 0 matched, 0 new
-- White Cub: 0 matched, 0 new
-- Nature's Soul Shop: 0 matched, 0 new
-- Catchycourt: 0 matched, 0 new
+- Vegan Dukan: 0 matched, 0 new (could not be reached or has no public product feed)
+- White Cub: 0 matched, 0 new (could not be reached or has no public product feed)
+- Nature's Soul Shop: 0 matched, 0 new (could not be reached or has no public product feed)
+- Catchycourt: 0 matched, 0 new (could not be reached or has no public product feed)
+- Urban Platter: 0 matched, 0 new (could not be reached or has no public product feed)
+- Hello Tempayy: 0 matched, 0 new (could not be reached or has no public product feed)
+
+## Coverage
+
+| Category | In catalogue | Proposed (not yet published) |
+|---|---|---|
+| Butter & ghee (not in the app yet) | 0 | 0 |
+| Cheese | 2 | 0 |
+| Curd | 15 | 0 |
+| Kits & cultures | 2 | 0 |
+| Mock meat | 8 | 0 |
+| Nut & seed butters (not in the app yet) | 0 | 0 |
+| Nutritional yeast (not in the app yet) | 0 | 0 |
+| Plant cream & desserts (not in the app yet) | 0 | 0 |
+| Plant milk | 22 | 0 |
+| Protein foods | 4 | 0 |
+| Protein powder (not in the app yet) | 0 | 0 |
+| Seitan | 2 | 0 |
+| Supplements | 1 | 0 |
+| Tempeh | 2 | 0 |
+| Tofu | 2 | 0 |
 
 ## Cheese
 

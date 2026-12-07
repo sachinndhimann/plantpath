@@ -48,9 +48,24 @@ CATEGORY_RULES = [
     ("Mock meat", re.compile(r"\b(chaap|chunks?|keema|kebab|nuggets?|sausage|mock|chikka|chicken|mutton|meat|patty|burger|salami|tikka|soya)\b", re.I)),
     ("Protein foods", re.compile(r"\b(protein|muesli|granola|cereal|noodle|snack|toppers?)\b", re.I)),
 ]
-EXCLUDE = re.compile(r"\b(gift|card|t-?shirt|bag|subscription|bundle|combo|sample|trial|shipping|cat|dog|pet|supplement|capsule|tablet|softgel)\b", re.I)
-HUES = {"Plant milk": "#F2ECDF", "Curd": "#F2ECDD", "Cheese": "#F4ECD6", "Tofu": "#EEF0E6", "Tempeh": "#EFE8D8",
+# Categories the finder can propose that the app does not list yet. Add one to CATEGORIES in
+# data/products.py when you publish its first product.
+NEW_CATEGORY_RULES = [
+    ("Nut & seed butters", re.compile(r"\b(peanut butter|almond butter|cashew butter|nut butter|seed butter|tahini|sunflower butter)\b", re.I)),
+    ("Protein powder", re.compile(r"\b(protein powder|pea protein|soy protein|plant protein|whey alternative)\b", re.I)),
+    ("Butter & ghee", re.compile(r"\b(plant[- ]based butter|plant butter|vegan butter|dairy[- ]free butter|vegan ghee|plant[- ]based ghee|plant ghee|ghee|butter|margarine|spreads?)\b", re.I)),
+    ("Plant cream & desserts", re.compile(r"\b(cream|ice ?cream|dessert|whipping|coconut cream)\b", re.I)),
+    ("Nutritional yeast", re.compile(r"\b(nutritional yeast)\b", re.I)),
+]
+# Vegan by nature: no vegan wording needed on the listing.
+INHERENTLY_VEGAN = {"Tofu", "Tempeh", "Seitan"}
+EXCLUDE = re.compile(r"\b(cocoa butter|shea|body butter|butter ?milk|buttermilk|butter chicken|gift|card|t-?shirt|bag|subscription|bundle|combo|sample|trial|shipping|cat|dog|pet|supplement|capsule|tablet|softgel)\b", re.I)
+HUES = {"Nut & seed butters": "#F0E6D2", "Protein powder": "#EFEAE0", "Butter & ghee": "#F4EEDA",
+        "Plant cream & desserts": "#F3EEE6", "Nutritional yeast": "#F3EBCB", "Plant milk": "#F2ECDF", "Curd": "#F2ECDD", "Cheese": "#F4ECD6", "Tofu": "#EEF0E6", "Tempeh": "#EFE8D8",
         "Seitan": "#EFE6D6", "Mock meat": "#EFE4D4", "Protein foods": "#F1ECDD", "Kits & cultures": "#EEF1F6"}
+
+
+UNREACHABLE: set[str] = set()
 
 
 def _get_json(url: str, params: Optional[dict] = None):
@@ -58,10 +73,12 @@ def _get_json(url: str, params: Optional[dict] = None):
         r = requests.get(url, params=params, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=25)
         if r.status_code != 200:
             log.info("%s -> HTTP %s", url, r.status_code)
+            UNREACHABLE.add(url.split("/", 3)[2])
             return None
         return r.json()
     except (requests.RequestException, ValueError) as e:
         log.info("%s failed: %s", url, e)
+        UNREACHABLE.add(url.split("/", 3)[2])
         return None
 
 
@@ -72,7 +89,9 @@ def slug(s: str) -> str:
 def category_for(text: str) -> Optional[str]:
     if EXCLUDE.search(text):
         return None
-    for cat, pat in CATEGORY_RULES:
+    specific = [r for r in NEW_CATEGORY_RULES if r[0] in ("Nut & seed butters", "Protein powder", "Nutritional yeast")]
+    generic = [r for r in NEW_CATEGORY_RULES if r not in specific]
+    for cat, pat in specific + CATEGORY_RULES + generic:  # specific phrases first; "cream"/"spread" last
         if pat.search(text):
             return cat
     return None
@@ -120,10 +139,10 @@ def make_candidate(src: dict, *, title: str, brand: str, url: str, body: str, im
     if NOT_VEGAN.search(body) and not src.get("vegan_only"):
         return None
     hinted = bool(VEGAN_HINT.search(text))
-    if not (src.get("vegan_only") or hinted):
-        return None
     cat = category_for(f"{title} {tags}")
     if not cat:
+        return None
+    if not (src.get("vegan_only") or hinted or cat in INHERENTLY_VEGAN):
         return None
     price = _money(price)
     if price is None:
@@ -231,7 +250,9 @@ def find(sources=SOURCES) -> tuple[list[dict], dict]:
             ids.add(c["id"])
             new.append(c)
             added += 1
-        report[src["name"]] = f"{len(found)} matched, {added} new"
+        host = src["base"].split("/")[2]
+        note = " (could not be reached or has no public product feed)" if host in UNREACHABLE and not found else ""
+        report[src["name"]] = f"{len(found)} matched, {added} new{note}"
     return new, report
 
 
@@ -252,12 +273,23 @@ def rank(products: list[dict], top: int = TOP_N) -> dict[str, list[dict]]:
     return {c: sorted(v, key=lambda p: (unit_price(p), p["name"]))[:top] for c, v in sorted(by.items())}
 
 
-def report_md(top: dict[str, list[dict]], new: list[dict], report: dict) -> str:
+def report_md(top: dict[str, list[dict]], new: list[dict], report: dict, candidates: Optional[list[dict]] = None) -> str:
     new_ids = {c["id"] for c in new}
     lines = ["# Product finder: cheapest vegan products by category", "",
              f"Updated {date.today().isoformat()} by `python -m app.finder`. Ranked by price per 100 g (per litre for drinks), lowest first, top {TOP_N} per category.",
              "Prices come from the catalogue and the sellers' own listings; some catalogue prices are approximate (marked ~). Packs with no stated size are left out, not guessed.", "",
              "## Sources checked today", ""] + [f"- {k}: {v}" for k, v in report.items()] + [""]
+    lines += ["## Coverage", "", "| Category | In catalogue | Proposed (not yet published) |", "|---|---|---|"]
+    have = {}
+    for p in PRODUCTS:
+        have[p["category"]] = have.get(p["category"], 0) + 1
+    prop = {}
+    for p in (candidates or []):
+        prop[p["category"]] = prop.get(p["category"], 0) + 1
+    for cat in sorted(set(have) | set(prop) | {c for c, _ in CATEGORY_RULES} | {c for c, _ in NEW_CATEGORY_RULES}):
+        flag = " (not in the app yet)" if cat not in have and cat in {c for c, _ in NEW_CATEGORY_RULES} else ""
+        lines.append(f"| {cat}{flag} | {have.get(cat, 0)} | {prop.get(cat, 0)} |")
+    lines.append("")
     for cat, items in top.items():
         drink = all(p.get("packUnit") == "ml" for p in items)
         lines += [f"## {cat}", "", f"| # | Product | Pack | Price | {'₹ per litre' if drink else '₹ per 100 g'} | |", "|---|---|---|---|---|---|"]
@@ -289,7 +321,7 @@ def main() -> int:
     new_ids = {c["id"] for c in new}
     pool = list(PRODUCTS) + [c for c in kept if c["id"] not in {p["id"] for p in PRODUCTS}]
     REPORT.parent.mkdir(exist_ok=True)
-    REPORT.write_text(report_md(rank(pool), [c for c in kept if c["id"] in new_ids], report) + "\n")
+    REPORT.write_text(report_md(rank(pool), [c for c in kept if c["id"] in new_ids], report, kept) + "\n")
     print(f"{len(new)} new candidate(s)")
     for c in new:
         print(f"- {c['brand']} · {c['name']} · ₹{c['price']} · {c['category']} · {c['url']}")
