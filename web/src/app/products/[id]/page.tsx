@@ -83,7 +83,7 @@ export default function ProductPage() {
               <div><span className="tiny muted">Price</span><Price p={p} /><span className="tiny muted">{packLabel(p)} · {p.retailer}</span></div>
               {p.proteinPer100Rs != null && <div><span className="tiny muted">Protein per ₹100</span><b className="num">{p.proteinPer100Rs} g</b></div>}
             </div>
-            <a className="btn block" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"}>Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={16} /></a>
+            <a className="btn block buy" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"}>Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={16} /></a>
             <p className="tiny muted">Price as shown on the listing on {dayLabel(p.checkedAt, { day: "numeric", month: "short" })}. It may have changed.{p.affiliate && " This is an affiliate link: PlantPath may earn a commission at no extra cost to you. It doesn't affect what we show or how products are sorted."}</p>
             <div className="row"><button className="btn sm secondary" onClick={save}><Icon name="heart" size={16} stroke={p.saved ? "var(--danger)" : "currentColor"} /> {p.saved ? "Saved" : "Save"}</button>
               <button className="btn sm ghost" onClick={() => setReport(true)}><Icon name="alert" size={16} /> Report label issue</button></div>
