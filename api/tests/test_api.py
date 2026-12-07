@@ -827,3 +827,11 @@ def test_free_trial_once_per_signed_in_account(client, monkeypatch):
     assert client.post("/billing/trial").status_code == 400
     monkeypatch.setenv("TRIAL_DAYS", "0")
     assert billing.trial_days() == 0
+
+
+def test_bananas_are_counted_not_weighed():
+    from app.grocery import pieces_for
+
+    assert pieces_for("banana", 640) == {"count": 6, "label": "bananas"}
+    assert pieces_for("banana", 50) == {"count": 1, "label": "banana"}
+    assert pieces_for("onion", 300) is None
