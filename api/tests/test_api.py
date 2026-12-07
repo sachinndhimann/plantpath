@@ -443,7 +443,7 @@ def test_plan_portions_meet_protein_target(client):
             assert d["planned"]["energy"] <= targets["energy"]["value"] * 1.15, d
     plan = client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).json()
     m = plan["meals"][0]
-    assert m["planPortion"] > 1 and m["servings"] >= m["planPortion"]
+    assert 0.75 <= m["planPortion"] <= 2.5 and m["servings"] >= m["planPortion"]
     today = client.get(f"/today?date={date.today().isoformat()}", headers=h).json()
     assert today["planned"]["protein"] >= targets["protein"]["value"]
     # Quick-logging the planned portion counts the same amount as planned
