@@ -610,6 +610,11 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
             s.delete(m)
     seed = f"{u.id}:{start.isoformat()}:{len(existing)}"
     targets = compute_targets(u.profile, u.target_overrides)
+    powder = powder_grams(list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()), start.isoformat())
+    if powder:
+        # Portions only need to cover the rest of the protein estimate (never less than half of it).
+        pt = targets["protein"]
+        targets = {**targets, "protein": {**pt, "value": max(round(pt["value"] * 0.5), round(pt["value"] - powder))}}
     for m in generate_plan(u.profile, all_recipes(s, u.id), start, seed, targets):
         if (m["date"], m["slot"]) in logged:
             continue
@@ -643,9 +648,11 @@ def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_ses
             cost = m["recipe"]["costPerServing"] * m["servings"]
             d["cost"] += cost
             week_cost += cost
+    sups = list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all())
     for d in days.values():
         d["planned"] = rounded(d["planned"])
         d["cost"] = round(d["cost"])
+        d["powderProtein"] = powder_grams(sups, d["date"])
     p = profile_of(u)
     return {"start": u.plan_start, "acceptedAt": u.plan_accepted_at, "meals": out,
             "days": list(days.values()), "weekCost": round(week_cost),
@@ -860,6 +867,9 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
     consumed: dict = {}
     for lg in logs:
         consumed = add_nutrients(consumed, lg.nutrients)
+    powder = powder_grams(list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()), d)
+    if powder:
+        consumed = add_nutrients(consumed, {"protein": powder})
     planned: dict = {}
     for m in meals:
         if m["recipe"] and m["status"] != "skipped":
@@ -872,7 +882,7 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
         "date": d, "meals": meals,
         "logs": [{"id": lg.id, "slot": lg.slot, "label": lg.label, "portion": lg.portion, "mealId": lg.meal_id,
                   "nutrients": lg.nutrients, "source": lg.source, "plant": lg.plant} for lg in logs],
-        "consumed": rounded(consumed), "planned": rounded(planned), "targets": targets,
+        "consumed": rounded(consumed), "planned": rounded(planned), "targets": targets, "powderProtein": powder,
         "nextMealId": next_meal["id"] if next_meal else None,
         "recap": {"logged": len(logged), "planned": len(meals),
                   "text": f"You logged {len(logged)} of {len(meals)} planned meals." if meals else "No meals planned for this day yet."},
@@ -1329,7 +1339,7 @@ def product_save(pid: str, body: SaveIn, u: db.User = Depends(current_user), s: 
 
 class SupplementIn(BaseModel):
     product: str = Field(min_length=1, max_length=80)
-    nutrient: Literal["b12", "vitd", "ala", "iron", "calcium", "zinc", "iodine", "other"]
+    nutrient: Literal["b12", "vitd", "ala", "iron", "calcium", "zinc", "iodine", "protein", "other"]
     amount: float = Field(gt=0, le=100000)
     unit: str = Field(max_length=12)
     schedule: str = Field(max_length=40)
@@ -1338,12 +1348,14 @@ class SupplementIn(BaseModel):
     labelVerified: bool = False
     reminder: bool = False
     clinicianNote: Optional[str] = Field(None, max_length=200)
+    scoops: Optional[float] = Field(None, gt=0, le=6)  # protein powder: scoops per day
 
 
 def sup_out(x: db.Supplement) -> dict:
     return {"id": x.id, "product": x.product, "nutrient": x.nutrient, "amount": x.amount, "unit": x.unit,
             "schedule": x.schedule, "startDate": x.start_date, "stopDate": x.stop_date,
-            "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note}
+            "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note,
+            "scoops": x.scoops}
 
 
 @router.get("/supplements")
@@ -1351,10 +1363,26 @@ def supplements(u: db.User = Depends(current_user), s: Session = Depends(db.get_
     return [sup_out(x) for x in s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()]
 
 
+MAX_POWDER_G_PER_SCOOP = 60   # a label value above this is almost certainly a typo
+MAX_POWDER_G_PER_DAY = 150
+
+
+def powder_grams(sups: list, d: str) -> float:
+    """Protein from the person's protein-powder routine on date d (ISO). Protein only: no energy is added."""
+    return round(sum((x.amount or 0) * (x.scoops or 1) for x in sups
+                     if x.nutrient == "protein" and x.start_date <= d and (not x.stop_date or d <= x.stop_date)), 1)
+
+
 def _apply_sup(x: db.Supplement, b: SupplementIn) -> None:
     parse_date(b.startDate)
     if b.stopDate:
         parse_date(b.stopDate)
+    if b.nutrient == "protein":
+        if b.unit != "g" or b.amount > MAX_POWDER_G_PER_SCOOP:
+            raise HTTPException(400, f"Enter grams of protein per scoop from the label (up to {MAX_POWDER_G_PER_SCOOP} g).")
+        if b.amount * (b.scoops or 1) > MAX_POWDER_G_PER_DAY:
+            raise HTTPException(400, "That adds up to more than 150 g of protein a day from powder. Please check the label and scoops.")
+    x.scoops = b.scoops if b.nutrient == "protein" else None
     x.product, x.nutrient, x.amount, x.unit, x.schedule = b.product, b.nutrient, b.amount, b.unit, b.schedule
     x.start_date, x.stop_date, x.label_verified, x.reminder, x.clinician_note = (
         b.startDate, b.stopDate, b.labelVerified, b.reminder, b.clinicianNote)
@@ -1409,6 +1437,7 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
     series = []
     total: dict = {}
     logged_days = 0
+    sups = list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all())
     for i in range(days):
         dd = (start_d + timedelta(days=i)).isoformat()
         n: dict = {}
@@ -1416,6 +1445,9 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
         for lg in day_logs:
             n = add_nutrients(n, lg.nutrients)
         if day_logs:
+            pw = powder_grams(sups, dd)  # routine protein powder counts on days you logged
+            if pw:
+                n = add_nutrients(n, {"protein": pw})
             logged_days += 1
             total = add_nutrients(total, n)
         series.append({"date": dd, "energy": round(n.get("energy", 0)), "protein": round(n.get("protein", 0), 1),

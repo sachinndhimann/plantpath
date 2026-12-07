@@ -12,7 +12,7 @@ import { dayLabel, fmtNum, localISO, parseLocal } from "@/lib/format";
 import type { Meal, Nutrients, Targets } from "@/lib/types";
 
 type Today = {
-  date: string; meals: Meal[]; consumed: Nutrients; planned: Nutrients; targets: Targets; nextMealId: number | null;
+  date: string; meals: Meal[]; consumed: Nutrients; planned: Nutrients; powderProtein?: number; targets: Targets; nextMealId: number | null;
   recap: { logged: number; planned: number; text: string }; suggestion: { nutrient: string | null; text: string };
   b12SourceSet: boolean; logs: { id: number; label: string; slot: string; source: string }[];
 };
@@ -100,7 +100,7 @@ export default function Home() {
             <div className="stat"><span className="ic m"><Icon name="flame" size={18} /></span><span className="tnum"><b>{fmtNum(c.energy ?? 0)}</b> <span className="muted small">/ {fmtNum(t.energy.value)} kcal</span></span></div>
             <div className="stat"><span className="ic"><Icon name="leaf" size={18} /></span><span className="tnum"><b>{fmtNum(c.protein ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.protein.value)} {tr("g protein")}</span></span></div>
             <div className="stat"><span className="ic"><Icon name="sprout" size={18} /></span><span className="tnum"><b>{fmtNum(c.fibre ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.fibre.value)} {tr("g fibre")}</span></span></div>
-            <p className="tiny muted">{tr("From what you logged today. Targets are estimates.")}</p>
+            <p className="tiny muted">{tr("From what you logged today. Targets are estimates.")}{data.powderProtein ? ` ${tr("Includes {n} g protein from your protein powder.", { n: data.powderProtein })}` : ""}</p>
           </div>
         </section>
 
@@ -120,6 +120,7 @@ export default function Home() {
           {!data.b12SourceSet && (
             <Link href="/nutrients/b12" className="btn sm mustard" style={{ justifySelf: "start" }}><Icon name="pill" size={16} /> {tr("Set up a B12 source")}</Link>
           )}
+          {data.suggestion.nutrient === "protein" && !data.powderProtein && <p className="tiny"><Link href="/nutrients/protein">{tr("Use a protein powder? Add it to your routine")}</Link></p>}
           <p className="tiny muted">{tr("Share of today’s estimate logged so far. Worth noticing over a week, not a single day.")}</p>
         </section>
 

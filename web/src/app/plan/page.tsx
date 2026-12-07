@@ -11,7 +11,7 @@ import { dayLabel, fmtNum, localISO, rupees } from "@/lib/format";
 import type { Meal, Nutrients } from "@/lib/types";
 
 type Plan = {
-  start: string | null; acceptedAt: string | null; meals: Meal[]; days: { date: string; planned: Nutrients; cost: number }[];
+  start: string | null; acceptedAt: string | null; meals: Meal[]; days: { date: string; planned: Nutrients; cost: number; powderProtein?: number }[];
   weekCost: number; weeklyBudget: number; household: number; slots: string[];
 };
 type T = Record<string, { value: number }>;
@@ -68,6 +68,7 @@ function PlanInner() {
   const days = data.days.map((d) => d.date);
   const selDay = days.includes(sel) ? sel : days[0];
   const overBudget = data.weeklyBudget > 0 && data.weekCost > data.weeklyBudget;
+  const powder = Math.round(data.days[0]?.powderProtein ?? 0);
   const avg = (code: string) => data.days.reduce((s, d) => s + ((d.planned as Record<string, number>)[code] ?? 0), 0) / data.days.length;
   const plantCount = data.meals.filter((m) => m.recipeId).length;
 
@@ -100,7 +101,7 @@ function PlanInner() {
         <div className="card flat"><span className="small muted">{tr("Avg energy / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("energy"))} {tr("kcal")}</b>
           <span className="tiny muted">{`${plantCount < data.meals.length ? tr("Planned recipes only") : tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.energy.value}` : ""}`}</span></div>
         <div className="card flat"><span className="small muted">{tr("Avg protein / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("protein"))} g</b>
-          <span className="tiny muted">{`${plantCount < data.meals.length ? tr("Planned recipes only") : tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.protein.value} g` : ""}`}</span></div>
+          <span className="tiny muted">{`${plantCount < data.meals.length ? tr("Planned recipes only") : tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.protein.value} g` : ""}${powder ? ` · ${tr("plus {n} g from your protein powder", { n: powder })}` : ""}`}</span></div>
         <div className="card flat"><span className="small muted">{tr("Plant-based meals")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{tr("{a} of {b}", { a: String(plantCount), b: String(data.meals.length) })}</b>
           <span className="tiny muted">{tr("At your chosen pace")}</span></div>
       </div>

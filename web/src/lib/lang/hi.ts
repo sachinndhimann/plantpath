@@ -186,6 +186,8 @@ export const hi: Record<string, string> = {
   "Your food preferences": "आपकी खाने की पसंद",
   "Your pace": "आपकी गति",
   "Your week in words": "आपका सप्ताह शब्दों में",
+  "Includes {n} g protein from your protein powder.": "इसमें आपके प्रोटीन पाउडर से {n} ग्राम प्रोटीन शामिल है।",
+  "plus {n} g from your protein powder": "साथ में प्रोटीन पाउडर से {n} ग्राम",
   "We couldn’t find that": "हमें वह नहीं मिला",
   "It may have been removed, or the link is out of date.": "हो सकता है इसे हटा दिया गया हो, या लिंक पुराना हो।",
   "Back to Home": "होम पर वापस",
