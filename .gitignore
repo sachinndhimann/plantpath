@@ -1,0 +1,10 @@
+# Python
+api/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+api/*.db
+api/test_*.db
+# Node
+node_modules/
+.DS_Store
