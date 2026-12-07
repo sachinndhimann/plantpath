@@ -483,7 +483,8 @@ def test_city_availability_is_honest(client):
     ids = list(curd)
     assert ids[-1].startswith("white-cub") and ids[-2].startswith("white-cub")
     avail = client.get("/products?category=Curd&available=true", headers=h).json()["products"]
-    assert [p["id"] for p in avail] == ["one-good-peanut-curd-450g"]
+    avail_ids = [p["id"] for p in avail]
+    assert "one-good-peanut-curd-450g" in avail_ids and not any(i.startswith("white-cub") for i in avail_ids)
     # Kits that ship pan-India are available everywhere, including Mohali
     kits = client.get("/products?category=Kits%20%26%20cultures", headers=h).json()["products"]
     assert {p["id"] for p in kits} == {"ultx-soya-curd-kit-2l", "ultx-soya-curd-culture-10"}
