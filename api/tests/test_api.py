@@ -512,3 +512,31 @@ def test_staples_guides_link_to_real_products(client):
     # The product page points back to the guides that use it
     p = client.get("/products/ultx-soya-curd-culture-10", headers=h).json()
     assert any(g["id"] == "soya-curd" for g in p["guides"])
+
+
+def test_billing_health_names_the_problem_without_leaking_values(client, monkeypatch):
+    from app import billing
+    for n in ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_PLAN_MONTHLY", "RAZORPAY_PLAN_YEARLY", "RAZORPAY_WEBHOOK_SECRET"]:
+        monkeypatch.delenv(n, raising=False)
+    # The mistake seen in the field: the secret has the wrong name
+    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_SECRETISH123")
+    monkeypatch.setenv("RAZORPAY_SECRET", "sh-do-not-print")
+    monkeypatch.setenv("RAZORPAY_PLAN_MONTHLY", "plan_abc")
+    r = client.get("/health?billing=1").json()["billing"]
+    assert r["checkoutEnabled"] is False and r["keyMode"] == "test"
+    assert r["settings"]["RAZORPAY_KEY_SECRET"] is False and r["settings"]["RAZORPAY_PLAN_MONTHLY"] is True
+    assert any("RAZORPAY_SECRET is set, but the app reads RAZORPAY_KEY_SECRET" in h for h in r["hints"])
+    text = client.get("/health?billing=1").text
+    assert "sh-do-not-print" not in text and "SECRETISH123" not in text and "plan_abc" not in text
+
+    # Keys fine, but Razorpay can't find the plan (e.g. live plan with a test key)
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "ks")
+
+    def fake_rzp(method, path, json=None):
+        raise billing.BillingError("The id provided does not exist")
+
+    monkeypatch.setattr(billing, "_rzp", fake_rzp)
+    r = client.get("/health?billing=1").json()["billing"]
+    assert r["checkoutEnabled"] is True and r["plans"]["monthly"] == {"ok": False, "error": "The id provided does not exist"}
+    assert any("test mode" in h for h in r["hints"])
+    assert "billing" not in client.get("/health").json()  # plain health stays cheap

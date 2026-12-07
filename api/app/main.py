@@ -149,8 +149,11 @@ def meal_out(m: db.Meal, recipes_by_id: dict, states: dict, allergies: list[str]
 # ---------------------------------------------------------------- catalogue
 
 @router.get("/health")
-def health():
+def health(billing_check: bool = Query(False, alias="billing")):
+    """Add ?billing=1 to see which Razorpay settings are missing or wrong (names only, never values)."""
     out = {"ok": True, "database": db.DATABASE_KIND}
+    if billing_check:
+        out["billing"] = billing.diagnostics(live=True)
     if db.EPHEMERAL:
         out["warning"] = ("No DATABASE_URL: data is kept in a temporary file per server instance, "
                           "so accounts and plans can disappear or not be found. Set DATABASE_URL to Postgres.")

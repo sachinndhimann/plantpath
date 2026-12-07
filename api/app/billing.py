@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import os
 import time
 from datetime import datetime, timezone
@@ -34,6 +35,7 @@ import requests
 from . import db
 
 RAZORPAY_API = "https://api.razorpay.com/v1"
+log = logging.getLogger("plantpath.billing")
 
 FREE_HISTORY_DAYS = 7
 FREE_OWN_RECIPES = 3
@@ -151,13 +153,43 @@ def offers() -> list[dict]:
         if not hit or hit[0] < time.time() - 3600:
             try:
                 plan = _rzp("GET", f"/plans/{pid}")
-            except BillingError:
+            except BillingError as e:
+                log.warning("Couldn't load Razorpay plan for %s: %s", interval, e)
                 continue
             hit = (time.time(), plan)
             _plan_cache[pid] = hit
         item = hit[1].get("item", {})
         out.append({"interval": interval, "amount": (item.get("amount") or 0) / 100,
                     "currency": item.get("currency", "INR")})
+    return out
+
+
+def diagnostics(live: bool = False) -> dict:
+    """Which Razorpay settings the server can see, for /api/health. Names and yes/no only: never values.
+    With live=True it also asks Razorpay for each plan and reports Razorpay's own error message."""
+    names = ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_PLAN_MONTHLY", "RAZORPAY_PLAN_YEARLY", "RAZORPAY_WEBHOOK_SECRET"]
+    out: dict = {"checkoutEnabled": enabled(), "settings": {n: bool(_env(n)) for n in names}}
+    kid = key_id()
+    out["keyMode"] = "test" if kid.startswith("rzp_test_") else "live" if kid.startswith("rzp_live_") else ("unknown" if kid else None)
+    hints = []
+    if _env("RAZORPAY_SECRET") and not _env("RAZORPAY_KEY_SECRET"):
+        hints.append("RAZORPAY_SECRET is set, but the app reads RAZORPAY_KEY_SECRET. Rename it.")
+    if not plan_ids():
+        hints.append("Set RAZORPAY_PLAN_MONTHLY and/or RAZORPAY_PLAN_YEARLY to a plan id (plan_...).")
+    if not _env("RAZORPAY_WEBHOOK_SECRET"):
+        hints.append("RAZORPAY_WEBHOOK_SECRET isn't set yet. Payments work without it, but renewals and cancellations won't sync.")
+    if live and enabled():
+        plans = {}
+        for interval, pid in plan_ids().items():
+            try:
+                item = _rzp("GET", f"/plans/{pid}").get("item", {})
+                plans[interval] = {"ok": True, "amount": (item.get("amount") or 0) / 100, "currency": item.get("currency", "INR")}
+            except BillingError as e:
+                plans[interval] = {"ok": False, "error": str(e)}
+                hints.append(f"Razorpay couldn't load the {interval} plan: {e} "
+                             f"Check that the plan id was created in {out['keyMode'] or 'the same'} mode, matching your key.")
+        out["plans"] = plans
+    out["hints"] = hints
     return out
 
 

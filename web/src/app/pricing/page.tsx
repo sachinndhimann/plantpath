@@ -126,7 +126,7 @@ export default function PricingPage() {
               {monthly && yearly ? <span className="small muted"> or </span> : null}
               {yearly ? <>{rupees(yearly.amount)}<span className="small muted"> / year</span></> : null}
             </p>
-          ) : <p className="price-big muted" style={{ fontSize: 20 }}>Coming soon</p>}
+          ) : <p className="price-big muted" style={{ fontSize: 20 }}>{b.checkoutEnabled ? "Prices unavailable" : "Coming soon"}</p>}
           <p className="small muted">Longer progress trends and unlimited recipes of your own. Cancel any time.</p>
 
           {!pro && b.checkoutEnabled && b.signedIn && (
@@ -140,6 +140,7 @@ export default function PricingPage() {
             <p className="small"><Link href="/profile" className="link">Sign in with Google</Link> first, so Pro stays with your account on every device.</p>
           )}
           {!pro && !b.checkoutEnabled && <p className="tiny muted">Payments aren&apos;t switched on yet. Free features work as usual.</p>}
+          {!pro && b.checkoutEnabled && !monthly && !yearly && <p className="tiny muted">We couldn&apos;t load the Pro prices just now. Please try again in a few minutes.</p>}
           {pro && !b.complimentary && !b.cancelAtPeriodEnd && b.subscriptionStatus && (
             <button className="btn sm secondary" disabled={!!busy} onClick={cancel}>{busy === "cancel" ? "Cancelling…" : "Cancel subscription"}</button>
           )}
