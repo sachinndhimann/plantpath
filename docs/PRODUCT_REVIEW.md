@@ -32,3 +32,5 @@ Source: *PlantPath Product design & build handoff* (December 2026).
 5. **Hosting**: e.g. Vercel for `web/` and Render/Fly/Railway for `api/` with managed Postgres.
 6. **Languages**: Hindi and regional language support.
 7. **Reminders**: push notifications need a push service and VAPID keys; the opt-in UI and stored preference are in place.
+8. **City availability**: each product's `delivery` records only what the seller's own page says (pan-India, or named delivery areas), read 7 Dec 2026. Marketplace listings say "check your pincode". There is no per-store or per-pincode stock data. To go further, someone needs to confirm local stockists city by city (for example Chandigarh tricity), or the brands need to share store lists. Delivery areas change, so re-read them with prices.
+9. **Make-it-yourself guides**: written by PlantPath from standard home methods (sources linked where checked). Have the nutritionist review the safety wording (soy milk boiling, curd and tofu storage times) and the allergen notes before launch.

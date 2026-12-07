@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useDeferredValue, useEffect, useState } from "react";
+import CityPicker, { useCity } from "@/components/CityPicker";
 import Icon from "@/components/Icon";
 import ProductCard from "@/components/ProductCard";
 import { Callout, Empty, ErrorState, LoadingBlock } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
+import { shortCity, storesUrl } from "@/lib/city";
 import type { Product } from "@/lib/types";
 
-type Res = { products: Product[]; categories: string[]; checkedAt: string; affiliateLinks: boolean };
+type Res = { products: Product[]; categories: string[]; checkedAt: string; affiliateLinks: boolean; city: string | null; diy: Record<string, { id: string; title: string }[]> };
 const SORTS = [["featured", "Featured"], ["protein-value", "Protein per ₹"], ["protein", "Protein per serving"], ["price", "Lowest price"]] as const;
 const CMP_KEY = "plantpath.compare";
 
@@ -18,7 +20,11 @@ export default function Products() {
   const dq = useDeferredValue(q);
   const [sort, setSort] = useState("featured");
   const [cmp, setCmp] = useState<string[]>([]);
-  const { data, error, loading, reload } = useApi<Res>(`/products?${new URLSearchParams({ category: cat, q: dq, sort })}`);
+  const { city } = useCity();
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const { data, error, loading, reload } = useApi<Res>(`/products?${new URLSearchParams({ category: cat, q: dq, sort, city, available: onlyAvailable && city ? "true" : "false" })}`);
+  const confirmed = (data?.products ?? []).filter((p) => p.delivery.fit === "ships" || p.delivery.fit === "local").length;
+  const guides = cat ? data?.diy[cat] ?? [] : [];
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -34,6 +40,10 @@ export default function Products() {
     <div>
       <div className="page-head">
         <div><h1>Food &amp; Products</h1><p className="muted">Vegan milk, curd, cheese, tofu, tempeh, seitan and mock meat you can buy in India, with links to the seller.</p></div>
+        <div className="seg" role="group" aria-label="Buy or make">
+          <button aria-pressed="true">Buy ready-made</button>
+          <Link href="/make" className="segl">Make it yourself</Link>
+        </div>
       </div>
       <div style={{ marginBottom: 16 }}>
         <Callout kind="info" title={`Real products, prices checked ${data ? dayLabel(data.checkedAt, { day: "numeric", month: "short", year: "numeric" }) : ""}`}>
@@ -48,11 +58,25 @@ export default function Products() {
           <button className="chip" aria-pressed={cat === ""} onClick={() => setCat("")}>All</button>
           {(data?.categories ?? []).map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
         </div>
+        <div className="row" style={{ gap: 8 }}>
+          <CityPicker />
+          {city && <button className="chip" aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable(!onlyAvailable)}><Icon name="check" size={16} /> Hide not delivered here</button>}
+          {city && <a className="chip" href={storesUrl(city)} target="_blank" rel="noopener noreferrer">Stores near {shortCity(city)} <Icon name="arrow" size={14} /></a>}
+        </div>
         <label className="row small" style={{ gap: 8 }}>Sort by
           <select className="input" style={{ width: "auto", minHeight: 40 }} value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </label>
       </div>
 
+      {data && city && cat && confirmed === 0 && data.products.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <Callout kind="info" title={`We can't confirm any ${cat.toLowerCase()} that delivers to ${shortCity(city)}`}>
+            Seller pages don&apos;t list delivery to {shortCity(city)} for these, so check your pincode on the seller&apos;s page.{" "}
+            {guides.length > 0 && <>You can also make it at home: {guides.map((g, i) => <span key={g.id}>{i > 0 && ", "}<Link href={`/make/${g.id}`}>{g.title}</Link></span>)}. </>}
+            <Link href="/make">See all make-it-yourself guides</Link>.
+          </Callout>
+        </div>
+      )}
       {error && !data && <ErrorState error={error} onRetry={reload} />}
       {loading && !data && <LoadingBlock rows={2} />}
       {data && data.products.length === 0 && <Empty icon="search" title="No products match">Try another category or search word.</Empty>}
