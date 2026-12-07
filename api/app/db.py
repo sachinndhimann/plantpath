@@ -140,6 +140,15 @@ class ProductSave(SQLModel, table=True):
     product_id: str = Field(primary_key=True)
 
 
+class PushSub(SQLModel, table=True):
+    """A browser or phone that agreed to reminders (Web Push). Deleted with the account."""
+    endpoint: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    p256dh: str
+    auth: str
+    created_at: str = Field(default_factory=now_iso)
+
+
 class ProductFacts(SQLModel, table=True):
     """Nutrition read from a seller's page or pack photo (see labels.py). Fills gaps only."""
     product_id: str = Field(primary_key=True)
@@ -167,7 +176,7 @@ class Weight(SQLModel, table=True):
     kg: float
 
 
-USER_TABLES = [Meal, Log, Pantry, CustomItem, Supplement, RecipeState, UserRecipe, ProductSave, Report, Weight]
+USER_TABLES = [Meal, Log, Pantry, CustomItem, Supplement, RecipeState, UserRecipe, ProductSave, Report, Weight, PushSub]
 
 
 def init_db() -> None:

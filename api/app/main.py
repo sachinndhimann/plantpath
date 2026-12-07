@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, billing, db, labels, privacy
+from . import auth, billing, db, labels, privacy, push
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
@@ -155,6 +155,7 @@ def health(billing_check: bool = Query(False, alias="billing")):
     if billing_check:
         out["billing"] = billing.diagnostics(live=True)
     out["labels"] = {"jobConfigured": bool(labels.job_token()), "visionEnabled": labels.vision_enabled()}
+    out["push"] = {"enabled": push.enabled()}
     if db.EPHEMERAL:
         out["warning"] = ("No DATABASE_URL: data is kept in a temporary file per server instance, "
                           "so accounts and plans can disappear or not be found. Set DATABASE_URL to Postgres.")
@@ -246,7 +247,9 @@ def put_profile(body: ProfileIn, u: db.User = Depends(current_user), s: Session 
 class SettingsIn(BaseModel):
     notifications: Optional[bool] = None
     weightTracking: Optional[bool] = None
-    remindersTime: Optional[str] = None
+    remindersTime: Optional[str] = None  # "HH:MM" local time for the daily nudge
+    weeklyRecap: Optional[bool] = None  # Sunday evening nudge
+    tz: Optional[str] = None  # IANA name from the device, e.g. "Asia/Kolkata"
     city: Optional[str] = None  # a name from /cities; "" clears it
 
 
@@ -259,6 +262,10 @@ def cities():
 def put_settings(body: SettingsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if body.city and body.city not in CITY_BY_NAME:
         raise HTTPException(400, "Pick a city from the list")
+    if body.remindersTime is not None and not push.TIME_RX.match(body.remindersTime):
+        raise HTTPException(400, "Use a time like 20:00")
+    if body.tz is not None:
+        body.tz = push.valid_tz(body.tz)
     settings = {**(u.settings or {}), **body.model_dump(exclude_none=True, exclude={"city"})}
     if body.city is not None:
         if body.city:
@@ -870,6 +877,111 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
         "suggestion": suggestion_for(consumed, targets, has_b12, bool(logs)),
         "b12SourceSet": has_b12,
     }
+
+
+# ---------------------------------------------------------------- push reminders
+
+class SubIn(BaseModel):
+    endpoint: str = Field(min_length=20, max_length=1000, pattern=r"^https://")
+    keys: dict[str, str]
+    tz: Optional[str] = None
+
+
+@router.get("/push/config")
+def push_config(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    n = len(s.exec(select(db.PushSub).where(db.PushSub.user_id == u.id)).all())
+    return {"enabled": push.enabled(), "publicKey": push.public_key(), "devices": n}
+
+
+@router.post("/push/subscribe")
+def push_subscribe(body: SubIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not push.enabled():
+        raise HTTPException(503, "Reminders aren't switched on for this site yet")
+    p256dh, auth_key = body.keys.get("p256dh"), body.keys.get("auth")
+    if not p256dh or not auth_key:
+        raise HTTPException(400, "Incomplete subscription")
+    s.merge(db.PushSub(endpoint=body.endpoint, user_id=u.id, p256dh=p256dh, auth=auth_key))
+    settings = {**(u.settings or {}), "notifications": True}
+    if body.tz:
+        settings["tz"] = push.valid_tz(body.tz)
+    u.settings = settings
+    s.add(u)
+    s.commit()
+    return {"subscribed": True}
+
+
+class UnsubIn(BaseModel):
+    endpoint: Optional[str] = None
+
+
+@router.post("/push/unsubscribe")
+def push_unsubscribe(body: UnsubIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    for sub in s.exec(select(db.PushSub).where(db.PushSub.user_id == u.id)).all():
+        if not body.endpoint or sub.endpoint == body.endpoint:
+            s.delete(sub)
+    s.commit()
+    left = s.exec(select(db.PushSub).where(db.PushSub.user_id == u.id)).first()
+    if not left:
+        u.settings = {**(u.settings or {}), "notifications": False}
+        s.add(u)
+        s.commit()
+    return {"subscribed": bool(left)}
+
+
+@router.post("/push/test")
+def push_test(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not push.enabled():
+        raise HTTPException(503, "Reminders aren't switched on for this site yet")
+    subs = s.exec(select(db.PushSub).where(db.PushSub.user_id == u.id)).all()
+    if not subs:
+        raise HTTPException(400, "Turn reminders on first")
+    ok = 0
+    for sub in subs:
+        r = push.send(sub, "test")
+        if r == "gone":
+            s.delete(sub)
+        ok += r == "ok"
+    s.commit()
+    return {"sent": ok}
+
+
+@router.post("/admin/reminders/send")
+def send_reminders(authorization: Optional[str] = Header(None), s: Session = Depends(db.get_session)):
+    """Run every 15 minutes by a scheduled job. Same token as the label job (LABELS_TOKEN or CRON_SECRET)."""
+    if not labels.job_token():
+        raise HTTPException(503, "Set LABELS_TOKEN on the host to enable this job")
+    if not labels.token_ok(authorization):
+        raise HTTPException(401, "Bad token")
+    if not push.enabled():
+        return {"enabled": False, "sent": 0}
+    now = push.utcnow()
+    sent = skipped = 0
+    user_ids = {x.user_id for x in s.exec(select(db.PushSub)).all()}
+    for uid in user_ids:
+        u = s.get(db.User, uid)
+        if not u:
+            continue
+        settings = u.settings or {}
+        kinds = push.due_kinds(now, settings)
+        if not kinds:
+            continue
+        loc_date = push.local_now(now, settings.get("tz")).date().isoformat()
+        marks = dict(settings.get("lastReminder") or {})
+        subs = s.exec(select(db.PushSub).where(db.PushSub.user_id == uid)).all()
+        for kind in kinds:
+            if kind == "daily" and s.exec(select(db.Log).where(db.Log.user_id == uid, db.Log.date == loc_date)).first():
+                skipped += 1  # already logging today: no nudge
+            else:
+                for sub in subs:
+                    r = push.send(sub, kind)
+                    if r == "gone":
+                        s.delete(sub)
+                    sent += r == "ok"
+            marks[kind] = loc_date
+        u.settings = {**settings, "lastReminder": marks}
+        s.add(u)
+        s.commit()
+    return {"enabled": True, "people": len(user_ids), "sent": sent, "skippedAlreadyLogged": skipped}
 
 
 # ---------------------------------------------------------------- what to cook now

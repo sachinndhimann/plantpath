@@ -6,6 +6,7 @@ import GoogleButton from "@/components/GoogleButton";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, Sheet, useToast } from "@/components/ui";
 import { api, clearApiCache, setGuest, useApi } from "@/lib/api";
+import { disablePush, enablePush, pushSupported, type PushConfig } from "@/lib/push";
 import type { Targets } from "@/lib/types";
 
 const LABELS: Record<string, string> = { energy: "Energy", protein: "Protein", carbs: "Carbohydrate", fat: "Fat", fibre: "Fibre", iron: "Iron", calcium: "Calcium", zinc: "Zinc", b12: "Vitamin B12", vitd: "Vitamin D", ala: "Omega-3 ALA" };
@@ -44,13 +45,22 @@ export default function ProfilePage() {
     clearApiCache();
     window.location.href = "/signin";
   }
+  const { data: pushCfg, reload: reloadPush } = useApi<PushConfig>("/push/config");
   async function toggleNotif(on: boolean) {
-    if (on && "Notification" in window) {
-      const res = await Notification.requestPermission().catch(() => "denied");
-      if (res !== "granted") { toast("Notifications are blocked in your browser settings"); return; }
-    }
-    await api("/me/settings", { method: "PUT", body: { notifications: on } });
+    try {
+      if (on) await enablePush(pushCfg ?? { enabled: false, publicKey: null, devices: 0 });
+      else await disablePush();
+      toast(on ? "Reminders are on" : "Reminders are off");
+    } catch (e) { toast((e as Error).message); }
     reload();
+    reloadPush();
+  }
+  async function saveReminder(patch: { remindersTime?: string; weeklyRecap?: boolean }) {
+    await api("/me/settings", { method: "PUT", body: patch });
+    reload();
+  }
+  async function testPush() {
+    try { await api("/push/test", { method: "POST" }); toast("Test sent. It should arrive in a few seconds."); } catch (e) { toast((e as Error).message); }
   }
 
   return (
@@ -107,11 +117,26 @@ export default function ProfilePage() {
         </section>
 
         <section className="card stack-sm">
-          <h2>Notifications</h2>
+          <h2>Reminders</h2>
           <label className="row between" style={{ flexWrap: "nowrap" }}>
-            <span><b>Meal and supplement reminders</b><br /><span className="small muted">Off unless you turn them on. Installed iPhone apps need iOS 16.4 or later.</span></span>
-            <input type="checkbox" checked={!!me?.settings.notifications} onChange={(e) => toggleNotif(e.target.checked)} style={{ width: 24, height: 24, accentColor: "var(--leaf)" }} />
+            <span><b>Gentle reminders</b><br /><span className="small muted">Off unless you turn them on. On iPhone, add PlantPath to your Home Screen first (iOS 16.4 or later).</span></span>
+            <input type="checkbox" checked={!!me?.settings.notifications} onChange={(e) => toggleNotif(e.target.checked)} disabled={pushCfg ? !pushCfg.enabled : false} style={{ width: 24, height: 24, accentColor: "var(--leaf)" }} aria-label="Reminders" />
           </label>
+          {pushCfg && !pushCfg.enabled && <p className="tiny muted">Reminders aren&apos;t switched on for this site yet.</p>}
+          {!pushSupported() && <p className="tiny muted">This browser can&apos;t receive reminders.</p>}
+          {me?.settings.notifications && (
+            <div className="stack-sm">
+              <label className="row between" style={{ flexWrap: "nowrap" }}>
+                <span className="small"><b>Daily nudge at</b><br /><span className="muted">Sent only if you haven&apos;t logged anything yet that day.</span></span>
+                <input className="input" type="time" style={{ width: 130 }} defaultValue={me.settings.remindersTime || "20:00"} onBlur={(e) => e.target.value && saveReminder({ remindersTime: e.target.value })} aria-label="Daily reminder time" />
+              </label>
+              <label className="row between" style={{ flexWrap: "nowrap" }}>
+                <span className="small"><b>Sunday evening recap</b><br /><span className="muted">A note at 7 pm that your week in words is ready.</span></span>
+                <input type="checkbox" checked={!!me.settings.weeklyRecap} onChange={(e) => saveReminder({ weeklyRecap: e.target.checked })} style={{ width: 24, height: 24, accentColor: "var(--leaf)" }} aria-label="Sunday recap reminder" />
+              </label>
+              <button className="btn sm secondary" style={{ justifySelf: "start" }} onClick={testPush}>Send me a test</button>
+            </div>
+          )}
         </section>
 
         <section className="card stack-sm">

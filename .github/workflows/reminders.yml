@@ -1,0 +1,29 @@
+name: Send reminders
+
+# Calls the protected /api/admin/reminders/send endpoint every 15 minutes. The server decides who
+# is due (their chosen time, in their own time zone) and sends each nudge at most once a day.
+# Uses the same two repository secrets as the label job:
+#   SITE_URL      e.g. https://plantpath-nu.vercel.app   (no trailing slash)
+#   LABELS_TOKEN  the same value as LABELS_TOKEN on Vercel
+# Without them the job just skips. GitHub may start scheduled runs a few minutes late, so the
+# server allows a 30 minute window.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send due reminders
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          LABELS_TOKEN: ${{ secrets.LABELS_TOKEN }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$LABELS_TOKEN" ]; then
+            echo "SITE_URL or LABELS_TOKEN not set; skipping."
+            exit 0
+          fi
+          curl -fsS --max-time 60 -X POST "$SITE_URL/api/admin/reminders/send" \
+            -H "Authorization: Bearer $LABELS_TOKEN"

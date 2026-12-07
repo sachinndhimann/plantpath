@@ -705,3 +705,93 @@ def test_cook_now_slot_follows_the_hour_and_offers_the_plan(client):
     client.put("/me/profile", json=PROFILE, headers=h)
     client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h)
     assert {client.get(f"/cook/now?hour={x}", headers=h).json()["slot"] for x in (8, 12, 16, 20)} == {"breakfast", "lunch", "snack", "dinner"}
+
+
+# ------------------------------------------------------------ push reminders
+
+from datetime import datetime, timezone  # noqa: E402
+from app import push  # noqa: E402
+
+
+def _utc(y, mo, d, h, mi):
+    return datetime(y, mo, d, h, mi, tzinfo=timezone.utc)
+
+
+def test_reminder_timing_follows_the_persons_clock_and_sends_once():
+    base = {"notifications": True, "remindersTime": "20:00", "tz": "Asia/Kolkata"}
+    # 20:10 IST is 14:40 UTC.
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 40), base) == ["daily"]
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 20), base) == []                      # 19:50 IST, too early
+    assert push.due_kinds(_utc(2026, 12, 8, 15, 10), base) == []                      # 20:40 IST, window passed
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 40), {**base, "lastReminder": {"daily": "2026-12-08"}}) == []
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 40), {**base, "notifications": False}) == []
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 40), {**base, "tz": "Not/AZone"}) == ["daily"]  # falls back to India
+    assert push.due_kinds(_utc(2026, 12, 8, 14, 40), {**base, "remindersTime": "bad"}) == ["daily"]  # a bad time falls back to 20:00
+    # Sunday 7 pm local, only if the recap nudge is on.
+    sun = _utc(2026, 12, 13, 13, 40)  # 19:10 IST on Sunday 13 Dec 2026
+    assert push.due_kinds(sun, base) == []
+    assert push.due_kinds(sun, {**base, "weeklyRecap": True}) == ["weekly"]
+
+
+def test_push_subscribe_test_and_unsubscribe(client, monkeypatch):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    monkeypatch.delenv("VAPID_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("VAPID_PRIVATE_KEY", raising=False)
+    assert client.get("/push/config", headers=h).json()["enabled"] is False
+    sub = {"endpoint": "https://push.example.com/abcdefghijklmnop", "keys": {"p256dh": "k", "auth": "a"}, "tz": "Asia/Kolkata"}
+    assert client.post("/push/subscribe", json=sub, headers=h).status_code == 503
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", "pub")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "priv")
+    cfg = client.get("/push/config", headers=h).json()
+    assert cfg["enabled"] and cfg["publicKey"] == "pub" and cfg["devices"] == 0
+    assert client.post("/push/subscribe", json={**sub, "endpoint": "http://insecure.example.com/abcdefghijk"}, headers=h).status_code == 422
+    assert client.post("/push/subscribe", json=sub, headers=h).json() == {"subscribed": True}
+    me = client.get("/me", headers=h).json()
+    assert me["settings"]["notifications"] is True and me["settings"]["tz"] == "Asia/Kolkata"
+    monkeypatch.setattr(push, "send", lambda s, kind: "ok")
+    assert client.post("/push/test", headers=h).json() == {"sent": 1}
+    assert client.put("/me/settings", json={"remindersTime": "25:99"}, headers=h).status_code == 400
+    assert client.put("/me/settings", json={"remindersTime": "07:30", "weeklyRecap": True}, headers=h).status_code == 200
+    assert client.post("/push/unsubscribe", json={}, headers=h).json() == {"subscribed": False}
+    assert client.get("/me", headers=h).json()["settings"]["notifications"] is False
+    assert client.post("/push/test", headers=h).status_code == 400
+
+
+def test_reminder_job_nudges_only_when_nothing_logged_and_only_once(client, monkeypatch):
+    monkeypatch.setenv("LABELS_TOKEN", "s3cret")
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", "pub")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "priv")
+    auth = {"Authorization": "Bearer s3cret"}
+    assert client.post("/admin/reminders/send").status_code == 401
+    quiet, busy = hdr(), hdr()
+    sent = []
+    monkeypatch.setattr(push, "send", lambda s, kind: sent.append((s.user_id, kind)) or "ok")
+    for i, h in enumerate((quiet, busy)):
+        client.put("/me/profile", json=PROFILE, headers=h)
+        client.post("/push/subscribe", json={"endpoint": f"https://push.example.com/device-number-{i}-abcdef",
+                                              "keys": {"p256dh": "k", "auth": "a"}, "tz": "UTC"}, headers=h)
+        client.put("/me/settings", json={"remindersTime": "20:00"}, headers=h)
+    # "Busy" already logged something today (UTC day, to match the person's UTC clock).
+    today_utc = datetime.now(timezone.utc).date().isoformat()
+    client.post("/logs", json={"date": today_utc, "slot": "lunch", "label": "Dal", "portion": 1,
+                               "nutrients": {"energy": 300, "protein": 12}}, headers=busy)
+    fixed = _utc(*datetime.now(timezone.utc).timetuple()[:3], 20, 5)
+    monkeypatch.setattr(push, "utcnow", lambda: fixed)
+    out = client.post("/admin/reminders/send", headers=auth).json()
+    assert out["sent"] == 1 and out["skippedAlreadyLogged"] == 1
+    assert [k for _, k in sent] == ["daily"]
+    # A second run in the same window sends nothing more.
+    assert client.post("/admin/reminders/send", headers=auth).json()["sent"] == 0
+
+
+def test_expired_push_subscriptions_are_removed(client, monkeypatch):
+    h = hdr()
+    monkeypatch.setenv("VAPID_PUBLIC_KEY", "pub")
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", "priv")
+    client.put("/me/profile", json=PROFILE, headers=h)
+    client.post("/push/subscribe", json={"endpoint": "https://push.example.com/expired-device-abcdef",
+                                          "keys": {"p256dh": "k", "auth": "a"}}, headers=h)
+    monkeypatch.setattr(push, "send", lambda s, kind: "gone")
+    assert client.post("/push/test", headers=h).json() == {"sent": 0}
+    assert client.get("/push/config", headers=h).json()["devices"] == 0
