@@ -5,8 +5,13 @@ import DishArt from "./DishArt";
 import Icon from "./Icon";
 import { Callout, LoadingBlock, ServingStepper, Sheet, useToast, ErrorState } from "./ui";
 import { api, useApi } from "@/lib/api";
-import { SLOT_LABEL, fmtNum, rupees } from "@/lib/format";
+import { SLOT_LABEL, fmtNum, rupees, servingsLabel } from "@/lib/format";
 import type { DishArt as DishArtT, Meal, Nutrients } from "@/lib/types";
+
+/** Servings this meal counts for: what was logged, else the planned portion. */
+function eatPortion(meal: Meal): number {
+  return ["eaten", "partial", "other"].includes(meal.status) ? meal.portion : meal.planPortion || 1;
+}
 
 const STATUS: Record<string, { label: string; icon: string }> = {
   eaten: { label: "Eaten", icon: "check" },
@@ -37,13 +42,13 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
         {r ? <Link className="title" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="title">Your own meal</span>}
         {r && !compact && (
           <span className="small muted tnum">
-            {fmtNum(r.perServing.energy)} kcal · {fmtNum(r.perServing.protein, 1)} g protein · {r.minutes} min · {rupees(r.costPerServing)}/serving
+            {servingsLabel(eatPortion(meal))} · {fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein · {r.minutes} min · {rupees(r.costPerServing)}/serving
           </span>
         )}
-        {r && compact && <span className="tiny muted tnum">{fmtNum(r.perServing.protein, 1)} g protein · {r.minutes} min</span>}
+        {r && compact && <span className="tiny muted tnum">{servingsLabel(eatPortion(meal))} · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein · {r.minutes} min</span>}
         {!r && !compact && <span className="small muted">Not planned. Eat as usual, and log it if you like.</span>}
         {r && r.allergyConflicts.length > 0 && <span className="badge red"><Icon name="alert" size={13} /> Contains {r.allergyConflicts.join(", ")}</span>}
-        {st && <span className={`status ${meal.status}`}><Icon name={st.icon} size={16} /> {st.label}{meal.status === "partial" ? ` (${meal.portion} serving)` : ""}</span>}
+        {st && <span className={`status ${meal.status}`}><Icon name={st.icon} size={16} /> {st.label}{meal.status === "partial" ? ` (${servingsLabel(meal.portion)})` : ""}</span>}
       </div>
       {canLog && (
         <div className="actions">
@@ -76,7 +81,7 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
     if (done) { setSheet("log"); return; }
     setBusy(true);
     try {
-      await api(`/plan/meals/${meal.id}/log`, { method: "POST", body: { status: "eaten", portion: 1 } });
+      await api(`/plan/meals/${meal.id}/log`, { method: "POST", body: { status: "eaten", portion: meal.planPortion || 1 } });
       toast(`${slot} logged. Nutrition updated.`);
       onChanged();
     } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
@@ -93,8 +98,8 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
         <span className="sl">{slot}{isNext && <span className="next">Up next</span>}</span>
         {r ? <Link className="t" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="t">Your own meal</span>}
         <span className="meta tnum">
-          {st ? <>{st.label}{meal.status === "partial" ? ` (${meal.portion} serving)` : ""}{r ? " · " : ""}</> : null}
-          {r ? `${fmtNum(r.perServing.energy)} kcal · ${fmtNum(r.perServing.protein, 1)} g protein` : !st ? "Eat as usual, log it if you like" : ""}
+          {st ? <>{st.label}{r ? " · " : ""}</> : null}
+          {r ? `${servingsLabel(eatPortion(meal))} · ${fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · ${fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein` : !st ? "Eat as usual, log it if you like" : ""}
         </span>
       </div>
       <div className="acts">
@@ -114,7 +119,8 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
 
 function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () => void; onDone: () => void; onOther: () => void }) {
   const toast = useToast();
-  const [portion, setPortion] = useState(meal.status === "partial" ? meal.portion : 0.5);
+  const planned = meal.planPortion || 1;
+  const [portion, setPortion] = useState(meal.status === "partial" || meal.status === "eaten" ? meal.portion : planned);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function log(status: string, p?: number) {
@@ -130,12 +136,12 @@ function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () 
     <Sheet title={`Log ${SLOT_LABEL[meal.slot].toLowerCase()}`} onClose={onClose}>
       <div className="stack">
         <p className="muted">{meal.recipe?.title}. What actually happened? Your totals use what you log, not the plan.</p>
-        <button className="btn block" disabled={busy} onClick={() => log("eaten", 1)}><Icon name="check" /> Ate one serving</button>
+        <button className="btn block" disabled={busy} onClick={() => log("eaten", planned)}><Icon name="check" /> Ate the planned {servingsLabel(planned)}</button>
         <div className="card flat stack-sm">
           <span className="small">Ate part of it, or more</span>
           <div className="row between">
             <ServingStepper value={portion} onChange={setPortion} min={0.25} max={3} step={0.25} label="serving" />
-            <button className="btn secondary" disabled={busy} onClick={() => log(portion >= 1 && portion !== 1 ? "eaten" : "partial", portion)}>Log {portion}</button>
+            <button className="btn secondary" disabled={busy} onClick={() => log(portion >= planned ? "eaten" : "partial", portion)}>Log {portion}</button>
           </div>
         </div>
         <div className="row">

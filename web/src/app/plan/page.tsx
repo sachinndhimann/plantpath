@@ -73,6 +73,7 @@ function PlanInner() {
         <div>
           <h1>Your week</h1>
           <p className="muted">{dayLabel(days[0], { day: "numeric", month: "short" })} to {dayLabel(days[days.length - 1], { day: "numeric", month: "short" })} · cooking for {data.household}</p>
+          {data.meals.some((m) => (m.planPortion ?? 1) > 1) && <p className="small muted">Your portions are sized so each day&apos;s plan reaches your protein and energy estimates.{data.household > 1 ? " Cook amounts add one serving for everyone else." : ""}</p>}
         </div>
         <div className="row">
           <Link href="/grocery" className="btn secondary sm"><Icon name="cart" size={18} /> Grocery list</Link>

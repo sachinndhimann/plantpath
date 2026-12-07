@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Icon from "./Icon";
 import { ToastProvider, LoadingBlock, ErrorState } from "./ui";
-import { useApi } from "@/lib/api";
+import { isGuest, useApi } from "@/lib/api";
 import type { Me } from "@/lib/types";
 
 const TABS = [
@@ -68,6 +68,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    const onLost = () => { if (!isGuest() && !window.location.pathname.startsWith("/signin")) router.replace("/signin"); };
+    window.addEventListener("plantpath:unauthorized", onLost);
+    return () => window.removeEventListener("plantpath:unauthorized", onLost);
+  }, [router]);
 
   useEffect(() => {
     if (needsSignIn && !path.startsWith("/signin")) router.replace("/signin");

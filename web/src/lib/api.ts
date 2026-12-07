@@ -60,6 +60,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
       else if (Array.isArray(j.detail)) msg = j.detail.map((d: { msg: string }) => d.msg).join(", ");
     } catch {}
     if (res.status >= 500) msg = "The PlantPath server isn't responding. Is the API running?";
+    // A lost session anywhere (not only on /me) should take the person to sign in, not show an error.
+    if (res.status === 401 && typeof window !== "undefined") window.dispatchEvent(new Event("plantpath:unauthorized"));
     throw new ApiError(res.status, msg, code);
   }
   return res.json() as Promise<T>;

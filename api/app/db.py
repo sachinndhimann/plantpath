@@ -22,6 +22,12 @@ def _database_url() -> str:
 
 
 DATABASE_URL = _database_url()
+DATABASE_KIND = "postgres" if DATABASE_URL.startswith("postgresql") else "sqlite"
+# On Vercel, SQLite lives in /tmp: separate and short-lived for every server instance.
+EPHEMERAL = DATABASE_KIND == "sqlite" and bool(os.environ.get("VERCEL"))
+if EPHEMERAL:
+    print("WARNING: DATABASE_URL is not set. Using a temporary SQLite file; accounts and plans will not "
+          "persist across server instances. Set DATABASE_URL to a Postgres connection string.")
 engine = create_engine(
     DATABASE_URL,
     connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
@@ -61,8 +67,10 @@ class Meal(SQLModel, table=True):
     recipe_id: Optional[str] = None
     servings: float = 1
     status: str = "planned"  # planned | eaten | partial | skipped
-    portion: float = 1
+    portion: float = 1  # what was eaten, once logged
     swap_reason: Optional[str] = None
+    # Suggested servings for the user, sized so the day's plan meets their protein and energy estimates.
+    plan_portion: Optional[float] = None
 
 
 class Log(SQLModel, table=True):
