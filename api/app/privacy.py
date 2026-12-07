@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 
-VERSION = "2026-12-07"
+VERSION = "2026-12-08"
 
 
 def contact() -> str | None:
@@ -26,6 +26,7 @@ def notice() -> dict:
             {"what": "What you log", "detail": "Meals eaten, weight entries, supplements, pantry, saved products and your own recipes."},
             {"what": "Account details", "detail": "If you sign in with Google: your email, name and picture. Guests are identified by a random id stored on your device."},
             {"what": "City (optional)", "detail": "The city you pick. If you use current location, your device works out the nearest city and only the city name is sent. Coordinates never leave your device."},
+            {"what": "Reminders (optional)", "detail": "If you turn reminders on, we store your device's push address (given by your browser) and your reminder time. Notifications are delivered through your browser's push service, such as Google, Apple or Mozilla."},
             {"what": "Payments (Pro only)", "detail": "Razorpay handles your payment. We store your plan status and subscription id, never your card or UPI details."},
         ],
         "why": [

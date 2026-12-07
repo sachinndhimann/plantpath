@@ -39,7 +39,7 @@ export interface Profile {
   iodizedSalt: string; consentAt?: string; consentVersion?: string;
 }
 
-export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean; city?: string }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro"; privacy?: { version: string; acceptedVersion: string | null; contact: string | null } }
+export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean; city?: string; remindersTime?: string; weeklyRecap?: boolean; tz?: string }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro"; privacy?: { version: string; acceptedVersion: string | null; contact: string | null } }
 
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;

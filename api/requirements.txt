@@ -5,3 +5,4 @@ google-auth==2.63.3
 requests==2.34.2
 PyJWT==2.15.1
 psycopg[binary]==3.3.9
+pywebpush==2.5.0

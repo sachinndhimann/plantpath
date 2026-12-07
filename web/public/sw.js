@@ -25,3 +25,18 @@ self.addEventListener("fetch", (e) => {
     }).catch(() => caches.match(e.request).then((hit) => hit || caches.match("/"))));
   }
 });
+
+// Reminders (Web Push). The payload is { title, body, url } from the PlantPath server.
+self.addEventListener("push", (e) => {
+  let d = { title: "PlantPath", body: "Time to log your meals.", url: "/" };
+  try { d = { ...d, ...e.data.json() }; } catch {}
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "/icon.svg", badge: "/icon.svg", data: { url: d.url }, tag: "plantpath-reminder" }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ("focus" in c) { c.navigate(url); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
+});
