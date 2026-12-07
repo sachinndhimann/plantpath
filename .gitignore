@@ -8,3 +8,6 @@ api/test_*.db
 # Node
 node_modules/
 .DS_Store
+.vercel/
+.env
+.env.local

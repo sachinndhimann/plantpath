@@ -21,6 +21,7 @@ const MORE = [
 ];
 
 type MeCtx = { me: Me | undefined; reload: () => Promise<void> };
+// reload() resolves after /me is fetched again (also clears a 401 after sign-in).
 const Ctx = createContext<MeCtx>({ me: undefined, reload: async () => {} });
 export const useMe = () => useContext(Ctx);
 
@@ -46,7 +47,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const online = useOnline();
   const { data: me, error, reload } = useApi<Me>("/me");
-  const bare = path.startsWith("/onboarding");
+  const bare = path.startsWith("/onboarding") || path.startsWith("/signin");
+  const needsSignIn = error?.status === 401;
 
   useEffect(() => {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
@@ -55,13 +57,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (me && !me.profile && !bare && path !== "/profile") router.replace("/onboarding");
-  }, [me, bare, path, router]);
+    if (needsSignIn && !path.startsWith("/signin")) router.replace("/signin");
+    else if (me && !me.profile && !bare && path !== "/profile") router.replace("/onboarding");
+  }, [me, needsSignIn, bare, path, router]);
 
   const offline = !online && <div className="offline" role="status"><Icon name="wifi" size={16} /> You&apos;re offline. Showing what was last loaded; logging needs a connection.</div>;
 
   let content: ReactNode = children;
-  if (!me && error) content = <div style={{ padding: 24 }}><ErrorState error={error} onRetry={reload} /></div>;
+  if (bare) content = children;
+  else if (needsSignIn) content = <div style={{ padding: 24 }}><LoadingBlock /></div>;
+  else if (!me && error) content = <div style={{ padding: 24 }}><ErrorState error={error} onRetry={reload} /></div>;
   else if (!me || (!me.profile && !bare)) content = <div style={{ padding: 24 }}><LoadingBlock /></div>;
 
   return (

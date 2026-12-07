@@ -2,6 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const KEY = "plantpath.deviceId";
+const GUEST = "plantpath.guest";
+
+/** Guest mode: try the app without an account. Data is tied to this browser until the user signs in. */
+export function isGuest(): boolean {
+  try { return localStorage.getItem(GUEST) === "1"; } catch { return false; }
+}
+export function setGuest(on: boolean) {
+  try { if (on) localStorage.setItem(GUEST, "1"); else localStorage.removeItem(GUEST); } catch {}
+}
 
 /** Anonymous device identity until real accounts exist. */
 export function deviceId(): string {
@@ -28,7 +37,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   try {
     res = await fetch(`/api${path}`, {
       method: init.method ?? "GET",
-      headers: { "Content-Type": "application/json", "X-User-Id": deviceId() },
+      headers: { "Content-Type": "application/json", ...(isGuest() ? { "X-User-Id": deviceId() } : {}) },
+      credentials: "same-origin",
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
     });
@@ -50,6 +60,10 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 
 /** Small fetch hook with loading / error / reload and stale-while-revalidate cache. */
 const cache = new Map<string, unknown>();
+
+export function clearApiCache() {
+  cache.clear();
+}
 
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | undefined>(() => (path ? (cache.get(path) as T | undefined) : undefined));
