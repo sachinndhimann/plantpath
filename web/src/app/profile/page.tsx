@@ -126,7 +126,7 @@ export default function ProfilePage() {
               <button key={l.code} role="radio" aria-checked={lang === l.code} aria-pressed={lang === l.code} className="chip" onClick={() => setLang(l.code)} lang={l.code}>{l.native}</button>
             ))}
           </div>
-          <p className="small muted">{tr("Main screens are translated. Recipe text, safety notes and the privacy notice stay in English for now. Translations are pending review by a native speaker.")}</p>
+          <p className="small muted">{tr("Main screens are translated. Recipe text, safety notes, consent and the privacy notice stay in English for now. Translations are pending review by a native speaker.")}</p>
         </section>
 
         <section className="card stack-sm">

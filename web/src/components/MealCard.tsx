@@ -161,6 +161,7 @@ function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () 
 
 function OwnMealSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
+  const tr = useT();
   const [label, setLabel] = useState("");
   const [plant, setPlant] = useState(true);
   const [kcal, setKcal] = useState("");
@@ -176,22 +177,22 @@ function OwnMealSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => vo
     if (protein) nutrients.protein = Number(protein);
     try {
       await api("/logs", { method: "POST", body: { date: meal.date, slot: meal.slot, label, plant, nutrients, portion: 1, mealId: meal.id } });
-      toast("Logged as your own entry");
+      toast(tr("Logged as your own entry"));
       onDone();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Sheet title="Log what you ate" onClose={onClose}>
+    <Sheet title={tr("Log what you ate")} onClose={onClose}>
       <form className="stack" onSubmit={save}>
-        <label className="field"><span>What was it?</span><input className="input" required value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Idli sambar from the canteen" maxLength={80} /></label>
-        <label className="row"><input type="checkbox" checked={plant} onChange={(e) => setPlant(e.target.checked)} style={{ width: 20, height: 20, accentColor: "var(--leaf)" }} /> It was plant-based</label>
+        <label className="field"><span>{tr("What was it?")}</span><input className="input" required value={label} onChange={(e) => setLabel(e.target.value)} placeholder={tr("e.g. Idli sambar from the canteen")} maxLength={80} /></label>
+        <label className="row"><input type="checkbox" checked={plant} onChange={(e) => setPlant(e.target.checked)} style={{ width: 20, height: 20, accentColor: "var(--leaf)" }} /> {tr("It was plant-based")}</label>
         <div className="form-grid">
-          <label className="field"><span>Energy (optional)</span><input className="input" inputMode="numeric" type="number" min={0} max={5000} value={kcal} onChange={(e) => setKcal(e.target.value)} placeholder="kcal" /></label>
-          <label className="field"><span>Protein (optional)</span><input className="input" inputMode="decimal" type="number" min={0} max={300} step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="g" /></label>
+          <label className="field"><span>{tr("Energy (optional)")}</span><input className="input" inputMode="numeric" type="number" min={0} max={5000} value={kcal} onChange={(e) => setKcal(e.target.value)} placeholder={tr("kcal")} /></label>
+          <label className="field"><span>{tr("Protein (optional)")}</span><input className="input" inputMode="decimal" type="number" min={0} max={300} step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder={tr("g")} /></label>
         </div>
-        <p className="tiny muted">Saved as a &quot;user entry&quot;. Leave the numbers blank if you&apos;re not sure; we won&apos;t guess them.</p>
+        <p className="tiny muted">{tr("Saved as a “user entry”. Leave the numbers blank if you’re not sure; we won’t guess them.")}</p>
         {err && <Callout kind="danger">{err}</Callout>}
-        <button className="btn" disabled={busy || !label.trim()}>Save</button>
+        <button className="btn" disabled={busy || !label.trim()}>{tr("Save")}</button>
       </form>
     </Sheet>
   );
@@ -203,43 +204,44 @@ const REASONS = ["Taste", "Short on time", "Missing ingredients", "Budget", "Eat
 
 function SwapSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
+  const tr = useT();
   const { data, error, loading, reload } = useApi<SwapOpt[]>(`/plan/meals/${meal.id}/swaps`);
   const [reason, setReason] = useState("");
   const [err, setErr] = useState<string | null>(null);
   async function swap(recipeId: string | null) {
     try {
       await api(`/plan/meals/${meal.id}/swap`, { method: "POST", body: { recipeId, reason } });
-      toast(recipeId ? "Meal swapped. Grocery list updated." : "Slot set to your own meal");
+      toast(recipeId ? tr("Meal swapped. Grocery list updated.") : tr("Slot set to your own meal"));
       onDone();
     } catch (e) { setErr((e as Error).message); }
   }
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
   return (
-    <Sheet title={meal.recipe ? "Swap this meal" : "Plan a plant-based meal"} onClose={onClose}>
+    <Sheet title={meal.recipe ? tr("Swap this meal") : tr("Plan a plant-based meal")} onClose={onClose}>
       <div className="stack">
-        {meal.recipe && <p className="muted small">Closest in protein and energy to {meal.recipe.title} come first, so your goals stay roughly on track.</p>}
-        <div className="chips wrap" role="group" aria-label="Reason (optional)">
-          {REASONS.map((r) => <button key={r} className="chip" aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}>{r}</button>)}
+        {meal.recipe && <p className="muted small">{tr("Closest in protein and energy to {title} come first, so your goals stay roughly on track.", { title: meal.recipe.title })}</p>}
+        <div className="chips wrap" role="group" aria-label={tr("Reason (optional)")}>
+          {REASONS.map((r) => <button key={r} className="chip" aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}>{tr(r)}</button>)}
         </div>
         {loading && !data && <LoadingBlock rows={2} />}
         {error && <ErrorState error={error} onRetry={reload} />}
-        {data && data.length === 0 && <p className="muted">No other recipes fit your allergies and preferences for this slot yet.</p>}
+        {data && data.length === 0 && <p className="muted">{tr("No other recipes fit your allergies and preferences for this slot yet.")}</p>}
         {data?.map((o) => (
           <button key={o.recipeId} className="opt" onClick={() => swap(o.recipeId)}>
             <DishArt art={o.art} hue={o.hue} title={o.title} />
             <span className="stack-sm" style={{ gap: 2 }}>
               <b>{o.title}</b>
-              <span className="tiny muted tnum">{fmtNum(o.perServing.protein, 1)} g protein · {fmtNum(o.perServing.energy)} kcal · {o.minutes} min · {rupees(o.costPerServing)}</span>
+              <span className="tiny muted tnum">{fmtNum(o.perServing.protein, 1)} {tr("g protein")} · {fmtNum(o.perServing.energy)} {tr("kcal")} · {o.minutes} {tr("min")} · {rupees(o.costPerServing)}</span>
               {meal.recipe && (
                 <span className="row tiny" style={{ gap: 6 }}>
-                  {o.similarProtein && <span className="badge green">Similar protein</span>}
-                  <span className="tnum muted">{sign(o.delta.protein)} g protein, {sign(o.delta.energy)} kcal, {o.delta.cost >= 0 ? "+" : "−"}₹{Math.abs(Math.round(o.delta.cost))}</span>
+                  {o.similarProtein && <span className="badge green">{tr("Similar protein")}</span>}
+                  <span className="tnum muted">{sign(o.delta.protein)} {tr("g protein")}, {sign(o.delta.energy)} {tr("kcal")}, {o.delta.cost >= 0 ? "+" : "−"}₹{Math.abs(Math.round(o.delta.cost))}</span>
                 </span>
               )}
             </span>
           </button>
         ))}
-        {meal.recipe && <button className="btn ghost" onClick={() => swap(null)}>I&apos;ll have my own meal instead</button>}
+        {meal.recipe && <button className="btn ghost" onClick={() => swap(null)}>{tr("I’ll have my own meal instead")}</button>}
         {err && <Callout kind="danger">{err}</Callout>}
       </div>
     </Sheet>
