@@ -183,7 +183,7 @@ states, and ranks the cheapest 20 products per category by price per 100 g (per 
 
 English, Hindi and Punjabi. People pick one in Profile → Language; it's saved on the device. The English string is the key
 in `web/src/lib/i18n.ts`, so anything without a translation shows English. To translate a new screen, wrap its text with
-`const tr = useT()` and add the string to `lang/hi.ts` and `lang/pa.ts`. Recipe text, safety notes and the privacy notice are not translated yet.
+`const tr = useT()` and add the string to `lang/hi.ts` and `lang/pa.ts`. Still English on purpose: recipe text and other text the server sends, safety notes, the sign-in page, the 18+ and consent text, and the privacy notice.
 
 ### After the first deployment
 
