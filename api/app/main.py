@@ -13,12 +13,12 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import db
+from . import auth, db
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
 from .data.products import PENDING_VERIFICATION, PRODUCTS, PRODUCTS_BY_ID
@@ -42,16 +42,33 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
+router = APIRouter()
+API_PREFIX = "/api"  # Vercel routes /api/* to this service with the prefix kept
+
 ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 Slot = Literal["breakfast", "lunch", "snack", "dinner"]
 
 
 # ---------------------------------------------------------------- helpers
 
-def current_user(x_user_id: str = Header(...), s: Session = Depends(db.get_session)) -> db.User:
-    if not ID_RE.match(x_user_id):
+def current_user(x_user_id: Optional[str] = Header(None), pp_session: Optional[str] = Cookie(None),
+                 s: Session = Depends(db.get_session)) -> db.User:
+    """Signed-in user from the session cookie, else a guest identified by X-User-Id."""
+    uid = auth.session_user_id(pp_session)
+    if uid:
+        u = s.get(db.User, uid)
+        if u:
+            return u
+    if not x_user_id:
+        raise HTTPException(401, "Please sign in")
+    if not auth.ALLOW_GUEST:
+        raise HTTPException(401, "Please sign in")
+    if not ID_RE.match(x_user_id) or x_user_id.startswith("g-"):
         raise HTTPException(400, "Invalid X-User-Id")
     u = s.get(db.User, x_user_id)
+    if u and u.google_sub:
+        # A guest id that was linked to a Google account can only be used with a session.
+        raise HTTPException(401, "Please sign in")
     if not u:
         u = db.User(id=x_user_id)
         s.add(u)
@@ -120,17 +137,17 @@ def meal_out(m: db.Meal, recipes_by_id: dict, states: dict, allergies: list[str]
 
 # ---------------------------------------------------------------- catalogue
 
-@app.get("/health")
+@router.get("/health")
 def health():
     return {"ok": True}
 
 
-@app.get("/catalog/ingredients")
+@router.get("/catalog/ingredients")
 def ingredients():
     return sorted(INGREDIENTS.values(), key=lambda i: i["name"])
 
 
-@app.get("/nutrients")
+@router.get("/nutrients")
 def nutrients():
     return {"meta": NUTRIENTS, "education": EDUCATION, "references": REFERENCES, "safetyNote": SAFETY_NOTE}
 
@@ -158,13 +175,14 @@ class ProfileIn(BaseModel):
     consent: bool
 
 
-@app.get("/me")
+@router.get("/me")
 def me(u: db.User = Depends(current_user)):
-    return {"id": u.id, "profile": u.profile, "settings": u.settings or {}, "planStart": u.plan_start,
-            "planAcceptedAt": u.plan_accepted_at, "createdAt": u.created_at}
+    return {"profile": u.profile, "settings": u.settings or {}, "planStart": u.plan_start,
+            "planAcceptedAt": u.plan_accepted_at, "createdAt": u.created_at,
+            "account": ({"email": u.email, "name": u.display_name, "picture": u.picture} if u.google_sub else None)}
 
 
-@app.put("/me/profile")
+@router.put("/me/profile")
 def put_profile(body: ProfileIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if not body.consent:
         raise HTTPException(400, "Consent is needed to store your profile")
@@ -182,7 +200,7 @@ class SettingsIn(BaseModel):
     remindersTime: Optional[str] = None
 
 
-@app.put("/me/settings")
+@router.put("/me/settings")
 def put_settings(body: SettingsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     u.settings = {**(u.settings or {}), **body.model_dump(exclude_none=True)}
     s.add(u)
@@ -190,7 +208,7 @@ def put_settings(body: SettingsIn, u: db.User = Depends(current_user), s: Sessio
     return u.settings
 
 
-@app.get("/me/targets")
+@router.get("/me/targets")
 def get_targets(u: db.User = Depends(current_user)):
     return compute_targets(u.profile, u.target_overrides)
 
@@ -199,7 +217,7 @@ class TargetsIn(BaseModel):
     overrides: dict[str, Optional[float]]
 
 
-@app.put("/me/targets")
+@router.put("/me/targets")
 def put_targets(body: TargetsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     u.target_overrides = {k: v for k, v in body.overrides.items() if k in NUTRIENTS and v}
     s.add(u)
@@ -207,7 +225,7 @@ def put_targets(body: TargetsIn, u: db.User = Depends(current_user), s: Session 
     return compute_targets(u.profile, u.target_overrides)
 
 
-@app.get("/me/export")
+@router.get("/me/export")
 def export(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     out = {"user": u.model_dump(), "exportedAt": db.now_iso()}
     for t in db.USER_TABLES:
@@ -215,18 +233,76 @@ def export(u: db.User = Depends(current_user), s: Session = Depends(db.get_sessi
     return out
 
 
-@app.delete("/me")
-def delete_me(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
-    for t in db.USER_TABLES:
-        s.exec(delete(t).where(t.user_id == u.id))
+@router.delete("/me")
+def delete_me(response: Response, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    _delete_user_data(s, u.id)
     s.delete(u)
     s.commit()
+    auth.clear_session(response)
     return {"deleted": True}
+
+
+def _delete_user_data(s: Session, user_id: str) -> None:
+    for t in db.USER_TABLES:
+        s.exec(delete(t).where(t.user_id == user_id))
+
+
+# ---------------------------------------------------------------- auth
+
+@router.get("/auth/config")
+def auth_config():
+    return {"googleClientId": auth.GOOGLE_CLIENT_ID or None, "guestAllowed": auth.ALLOW_GUEST}
+
+
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=5000)
+    guestId: Optional[str] = None  # carry a guest's data into a brand-new account
+
+
+@router.post("/auth/google")
+def auth_google(body: GoogleIn, response: Response, s: Session = Depends(db.get_session)):
+    try:
+        claims = auth.verify_google_token(body.credential)
+    except auth.AuthError as e:
+        raise HTTPException(401, str(e))
+    sub = claims["sub"]
+    u = s.exec(select(db.User).where(db.User.google_sub == sub)).first()
+    migrated = False
+    if not u:
+        u = db.User(id=auth.new_user_id(), google_sub=sub)
+        guest = s.get(db.User, body.guestId) if body.guestId and ID_RE.match(body.guestId) else None
+        if guest and not guest.google_sub:
+            # Move the guest's profile and data into the new account.
+            u.profile, u.target_overrides, u.settings = guest.profile, guest.target_overrides, guest.settings
+            u.plan_start, u.plan_accepted_at = guest.plan_start, guest.plan_accepted_at
+            s.add(u)
+            s.flush()
+            for t in db.USER_TABLES:
+                for row in s.exec(select(t).where(t.user_id == guest.id)).all():
+                    row.user_id = u.id
+                    s.add(row)
+            s.flush()
+            s.delete(guest)
+            migrated = True
+    u.email = claims.get("email")
+    u.display_name = claims.get("name")
+    u.picture = claims.get("picture")
+    u.last_login_at = db.now_iso()
+    s.add(u)
+    s.commit()
+    auth.issue_session(response, u.id)
+    return {"ok": True, "migratedGuestData": migrated, "hasProfile": u.profile is not None}
+
+
+@router.post("/auth/logout")
+def auth_logout(response: Response):
+    auth.clear_session(response)
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- recipes
 
-@app.get("/recipes")
+@router.get("/recipes")
 def list_recipes(q: str = "", slot: Optional[Slot] = None, tag: str = "", cuisine: str = "",
                  maxMin: Optional[int] = None, saved: bool = False,
                  u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
@@ -254,7 +330,7 @@ def list_recipes(q: str = "", slot: Optional[Slot] = None, tag: str = "", cuisin
     return out
 
 
-@app.get("/recipes/{rid}")
+@router.get("/recipes/{rid}")
 def recipe_detail(rid: str, servings: Optional[float] = Query(None, gt=0, le=50),
                   u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     r = recipe_or_404(s, u.id, rid)
@@ -273,7 +349,7 @@ class SubIn(BaseModel):
     replacement: Optional[str] = None
 
 
-@app.put("/recipes/{rid}/subs")
+@router.put("/recipes/{rid}/subs")
 def set_sub(rid: str, body: SubIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     r = recipe_or_404(s, u.id, rid)
     if body.original not in {i["id"] for i in r["ingredients"]}:
@@ -298,7 +374,7 @@ class StateIn(BaseModel):
     cooked: Optional[bool] = None
 
 
-@app.put("/recipes/{rid}/state")
+@router.put("/recipes/{rid}/state")
 def set_state(rid: str, body: StateIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     recipe_or_404(s, u.id, rid)
     st = get_state(s, u.id, rid)
@@ -344,7 +420,7 @@ def _recipe_data(rid: str, body: RecipeIn) -> dict:
     return d
 
 
-@app.post("/recipes")
+@router.post("/recipes")
 def create_recipe(body: RecipeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     rid = "u-" + uuid.uuid4().hex[:10]
     s.add(db.UserRecipe(id=rid, user_id=u.id, data=_recipe_data(rid, body)))
@@ -352,7 +428,7 @@ def create_recipe(body: RecipeIn, u: db.User = Depends(current_user), s: Session
     return {"id": rid}
 
 
-@app.put("/recipes/{rid}")
+@router.put("/recipes/{rid}")
 def update_recipe(rid: str, body: RecipeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     row = s.get(db.UserRecipe, rid)
     if not row or row.user_id != u.id:
@@ -363,7 +439,7 @@ def update_recipe(rid: str, body: RecipeIn, u: db.User = Depends(current_user), 
     return {"id": rid}
 
 
-@app.post("/recipes/{rid}/duplicate")
+@router.post("/recipes/{rid}/duplicate")
 def duplicate_recipe(rid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     r = recipe_or_404(s, u.id, rid)
     nid = "u-" + uuid.uuid4().hex[:10]
@@ -378,7 +454,7 @@ class AddGroceryIn(BaseModel):
     servings: float = Field(gt=0, le=50)
 
 
-@app.post("/recipes/{rid}/grocery")
+@router.post("/recipes/{rid}/grocery")
 def recipe_to_grocery(rid: str, body: AddGroceryIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     """Add ingredients the user doesn't already have to the grocery list."""
     r = recipe_or_404(s, u.id, rid)
@@ -402,7 +478,7 @@ class ReportIn(BaseModel):
     text: str = Field(min_length=3, max_length=1000)
 
 
-@app.post("/reports")
+@router.post("/reports")
 def report(body: ReportIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     s.add(db.Report(user_id=u.id, kind=body.kind, target_id=body.targetId, text=body.text))
     s.commit()
@@ -425,7 +501,7 @@ class GenerateIn(BaseModel):
     keepLogged: bool = True
 
 
-@app.post("/plan/generate")
+@router.post("/plan/generate")
 def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if not u.profile:
         raise HTTPException(400, "Complete onboarding first")
@@ -450,7 +526,7 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
     return get_plan(u, s)
 
 
-@app.get("/plan")
+@router.get("/plan")
 def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     meals = _plan_meals(s, u)
     recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
@@ -476,7 +552,7 @@ def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_ses
             "household": p.get("household", 1), "slots": slots_for(p) if p else []}
 
 
-@app.post("/plan/accept")
+@router.post("/plan/accept")
 def plan_accept(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     u.plan_accepted_at = db.now_iso()
     s.add(u)
@@ -491,7 +567,7 @@ def _meal_or_404(s: Session, u: db.User, mid: int) -> db.Meal:
     return m
 
 
-@app.get("/plan/meals/{mid}/swaps")
+@router.get("/plan/meals/{mid}/swaps")
 def meal_swaps(mid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     m = _meal_or_404(s, u, mid)
     return swap_options(all_recipes(s, u.id), profile_of(u), m.slot, m.recipe_id)
@@ -502,7 +578,7 @@ class SwapIn(BaseModel):
     reason: str = Field("", max_length=80)
 
 
-@app.post("/plan/meals/{mid}/swap")
+@router.post("/plan/meals/{mid}/swap")
 def meal_swap(mid: int, body: SwapIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     m = _meal_or_404(s, u, mid)
     if body.recipeId:
@@ -525,7 +601,7 @@ class MealPatch(BaseModel):
     slot: Optional[Slot] = None
 
 
-@app.patch("/plan/meals/{mid}")
+@router.patch("/plan/meals/{mid}")
 def meal_patch(mid: int, body: MealPatch, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     m = _meal_or_404(s, u, mid)
     if body.servings is not None:
@@ -542,7 +618,7 @@ class AddToPlanIn(BaseModel):
     servings: float = Field(1, gt=0, le=20)
 
 
-@app.post("/plan/add")
+@router.post("/plan/add")
 def plan_add(body: AddToPlanIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     recipe_or_404(s, u.id, body.recipeId)
     parse_date(body.date)
@@ -570,7 +646,7 @@ class MealLogIn(BaseModel):
     portion: Optional[float] = Field(None, gt=0, le=5)
 
 
-@app.post("/plan/meals/{mid}/log")
+@router.post("/plan/meals/{mid}/log")
 def meal_log(mid: int, body: MealLogIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     """Record what was actually eaten. Consumed nutrition comes from this log, not the plan."""
     m = _meal_or_404(s, u, mid)
@@ -600,7 +676,7 @@ class FreeLogIn(BaseModel):
     mealId: Optional[int] = None  # logging "ate something else" for a planned meal
 
 
-@app.post("/logs")
+@router.post("/logs")
 def add_log(body: FreeLogIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     parse_date(body.date)
     if body.recipeId:
@@ -625,7 +701,7 @@ def add_log(body: FreeLogIn, u: db.User = Depends(current_user), s: Session = De
     return {"id": lg.id}
 
 
-@app.delete("/logs/{lid}")
+@router.delete("/logs/{lid}")
 def delete_log(lid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     lg = s.get(db.Log, lid)
     if not lg or lg.user_id != u.id:
@@ -669,7 +745,7 @@ def suggestion_for(consumed: dict, targets: dict, has_b12: bool, logged_any: boo
     return {"nutrient": None, "text": "Nicely balanced day. Keep the same rhythm tomorrow."}
 
 
-@app.get("/today")
+@router.get("/today")
 def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     parse_date(d)
     recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
@@ -742,7 +818,7 @@ def _grocery(s: Session, u: db.User) -> dict:
     return g
 
 
-@app.get("/grocery")
+@router.get("/grocery")
 def grocery(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     return _grocery(s, u)
 
@@ -753,7 +829,7 @@ def _fmt(amount: float, unit: str) -> str:
     return f"{amount / 1000:.2g} L" if amount >= 1000 else f"{round(amount)} ml"
 
 
-@app.get("/grocery/text")
+@router.get("/grocery/text")
 def grocery_text(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     g = _grocery(s, u)
     lines = ["PlantPath grocery list", ""]
@@ -773,7 +849,7 @@ class PantryIn(BaseModel):
     state: Literal["have", "need", "purchased", "optional"]
 
 
-@app.put("/pantry/{iid}")
+@router.put("/pantry/{iid}")
 def set_pantry(iid: str, body: PantryIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if iid not in INGREDIENTS:
         raise HTTPException(404, "Unknown ingredient")
@@ -789,7 +865,7 @@ class CustomIn(BaseModel):
     qty: str = Field("", max_length=30)
 
 
-@app.post("/grocery/custom")
+@router.post("/grocery/custom")
 def add_custom(body: CustomIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     c = db.CustomItem(user_id=u.id, name=body.name.strip(), qty=body.qty.strip())
     s.add(c)
@@ -801,7 +877,7 @@ class CustomPatch(BaseModel):
     done: bool
 
 
-@app.patch("/grocery/custom/{cid}")
+@router.patch("/grocery/custom/{cid}")
 def patch_custom(cid: int, body: CustomPatch, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     c = s.get(db.CustomItem, cid)
     if not c or c.user_id != u.id:
@@ -812,7 +888,7 @@ def patch_custom(cid: int, body: CustomPatch, u: db.User = Depends(current_user)
     return {"ok": True}
 
 
-@app.delete("/grocery/custom/{cid}")
+@router.delete("/grocery/custom/{cid}")
 def delete_custom(cid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     c = s.get(db.CustomItem, cid)
     if not c or c.user_id != u.id:
@@ -822,7 +898,7 @@ def delete_custom(cid: int, u: db.User = Depends(current_user), s: Session = Dep
     return {"ok": True}
 
 
-@app.post("/grocery/clear-extras")
+@router.post("/grocery/clear-extras")
 def clear_extras(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     s.exec(delete(db.CustomItem).where(db.CustomItem.user_id == u.id, db.CustomItem.ingredient_id != None))  # noqa: E711
     s.commit()
@@ -839,7 +915,7 @@ def product_out(p: dict, saved: set[str]) -> dict:
     return {**p, "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
 
 
-@app.get("/products")
+@router.get("/products")
 def products(category: str = "", q: str = "", sort: Literal["featured", "protein-value", "price", "protein"] = "featured",
              u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
@@ -856,7 +932,7 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
             "categories": ["Plant proteins", "Dairy alternatives", "Meat alternatives", "Snacks", "Supplements"]}
 
 
-@app.get("/products/{pid}")
+@router.get("/products/{pid}")
 def product_detail(pid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     p = PRODUCTS_BY_ID.get(pid)
     if not p:
@@ -877,7 +953,7 @@ class SaveIn(BaseModel):
     saved: bool
 
 
-@app.put("/products/{pid}/save")
+@router.put("/products/{pid}/save")
 def product_save(pid: str, body: SaveIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if pid not in PRODUCTS_BY_ID:
         raise HTTPException(404, "Product not found")
@@ -911,7 +987,7 @@ def sup_out(x: db.Supplement) -> dict:
             "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note}
 
 
-@app.get("/supplements")
+@router.get("/supplements")
 def supplements(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     return [sup_out(x) for x in s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()]
 
@@ -925,7 +1001,7 @@ def _apply_sup(x: db.Supplement, b: SupplementIn) -> None:
         b.startDate, b.stopDate, b.labelVerified, b.reminder, b.clinicianNote)
 
 
-@app.post("/supplements")
+@router.post("/supplements")
 def add_supplement(body: SupplementIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     x = db.Supplement(user_id=u.id, product="", nutrient="", amount=0, unit="", schedule="", start_date="")
     _apply_sup(x, body)
@@ -934,7 +1010,7 @@ def add_supplement(body: SupplementIn, u: db.User = Depends(current_user), s: Se
     return sup_out(x)
 
 
-@app.put("/supplements/{sid}")
+@router.put("/supplements/{sid}")
 def put_supplement(sid: int, body: SupplementIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     x = s.get(db.Supplement, sid)
     if not x or x.user_id != u.id:
@@ -945,7 +1021,7 @@ def put_supplement(sid: int, body: SupplementIn, u: db.User = Depends(current_us
     return sup_out(x)
 
 
-@app.delete("/supplements/{sid}")
+@router.delete("/supplements/{sid}")
 def del_supplement(sid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     x = s.get(db.Supplement, sid)
     if not x or x.user_id != u.id:
@@ -957,7 +1033,7 @@ def del_supplement(sid: int, u: db.User = Depends(current_user), s: Session = De
 
 # ---------------------------------------------------------------- progress
 
-@app.get("/progress")
+@router.get("/progress")
 def progress(end: str, days: int = Query(7, ge=1, le=60), u: db.User = Depends(current_user),
              s: Session = Depends(db.get_session)):
     end_d = parse_date(end)
@@ -1012,7 +1088,7 @@ class WeightIn(BaseModel):
     kg: float = Field(gt=25, lt=300)
 
 
-@app.post("/weights")
+@router.post("/weights")
 def add_weight(body: WeightIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if not (u.settings or {}).get("weightTracking"):
         raise HTTPException(400, "Turn on weight tracking in your profile first")
@@ -1023,7 +1099,7 @@ def add_weight(body: WeightIn, u: db.User = Depends(current_user), s: Session = 
     return {"id": w.id}
 
 
-@app.delete("/weights/{wid}")
+@router.delete("/weights/{wid}")
 def del_weight(wid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     w = s.get(db.Weight, wid)
     if not w or w.user_id != u.id:
@@ -1031,3 +1107,6 @@ def del_weight(wid: int, u: db.User = Depends(current_user), s: Session = Depend
     s.delete(w)
     s.commit()
     return {"ok": True}
+
+
+app.include_router(router, prefix=API_PREFIX)

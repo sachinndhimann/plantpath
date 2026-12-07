@@ -56,7 +56,35 @@ CI runs both on every pull request.
 - Targets are configurable and always cite where they come from (ICMR-NIN 2020 by default).
 - Sensitive inputs (weight, height) are optional, and users can export or delete everything.
 
-## Identity
+## Sign-in
 
-Until accounts are added, each device gets an anonymous ID stored in the browser and sent as `X-User-Id`.
-Replace this with real authentication before any public launch.
+- **Google sign-in** (Google Identity Services). The browser gets a Google ID token and posts it to
+  `POST /api/auth/google`; the API verifies signature, audience, issuer, expiry and verified email with
+  `google-auth`, then sets its own `pp_session` cookie (httpOnly, SameSite=Lax, Secure on Vercel, 30 days).
+  Google tokens are never stored.
+- **Guest mode** ("Try it without an account") uses an anonymous per-browser ID. When a guest signs in for the
+  first time, their profile, plan and logs move into the new account. Set `ALLOW_GUEST=false` to require sign-in.
+
+### Google Cloud setup
+
+1. Google Cloud Console → APIs & Services → OAuth consent screen: configure the app (scopes: `openid`, `email`, `profile`).
+2. Credentials → Create credentials → OAuth client ID → **Web application**.
+3. Authorised JavaScript origins: `http://localhost:3000`, your Vercel production domain, and any preview domains you use.
+   No redirect URI is needed (popup flow).
+4. Put the client ID in `GOOGLE_CLIENT_ID` for the API (see `api/.env.example`).
+
+## Deploying to Vercel
+
+`vercel.json` deploys both apps as one Vercel project using [Services](https://vercel.com/docs/services):
+
+- `web` (Next.js, `web/`) is public at `/`.
+- `api` (FastAPI, `api/`, entrypoint `app.main:app`) is public at `/api/*`. It receives the full path, so all
+  routes live under `/api`.
+- The browser calls `/api/*` on the same domain, so no service binding or CORS is needed and the session cookie
+  is first-party.
+
+Environment variables for the project: `GOOGLE_CLIENT_ID`, `SESSION_SECRET` (required), and `DATABASE_URL`
+(Postgres, e.g. Neon from the Vercel Marketplace). Without `DATABASE_URL` the API falls back to SQLite in `/tmp`,
+which is wiped between invocations, so only use that for a throwaway preview.
+
+Run everything the way Vercel does with `vercel dev --local`, or use `./scripts/dev.sh`.

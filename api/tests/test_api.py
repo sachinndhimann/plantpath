@@ -23,12 +23,21 @@ PROFILE = {
 }
 
 
+class ApiClient(TestClient):
+    """Prefixes every path with /api, matching the public route on Vercel."""
+
+    def request(self, method, url, *a, **kw):
+        if isinstance(url, str) and url.startswith("/"):
+            url = "/api" + url
+        return super().request(method, url, *a, **kw)
+
+
 @pytest.fixture(scope="module")
 def client():
     if os.path.exists("test_plantpath.db"):
         os.remove("test_plantpath.db")
     db.SQLModel.metadata.drop_all(db.engine)
-    with TestClient(app) as c:
+    with ApiClient(app) as c:
         yield c
     os.remove("test_plantpath.db")
 
@@ -239,3 +248,61 @@ def test_nutrient_status_waits_for_enough_logged_days(client):
         client.post(f"/plan/meals/{m['id']}/log", json={"status": "eaten"}, headers=h)
     cov = client.get("/progress", params={"end": date.today().isoformat()}, headers=h).json()["coverage"]
     assert "too early to tell" not in {c["status"] for c in cov}
+
+
+# ------------------------------------------------------------ Google sign-in
+
+def fake_claims(sub="google-sub-1", email="asha@example.com"):
+    return {"sub": sub, "email": email, "email_verified": True, "name": "Asha", "picture": "https://x/p.png",
+            "iss": "https://accounts.google.com"}
+
+
+def test_google_signin_migrates_guest_and_uses_session(client, monkeypatch):
+    from app import auth
+    guest = hdr()
+    client.put("/me/profile", json=PROFILE, headers=guest)
+    client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=guest)
+
+    monkeypatch.setattr(auth, "verify_google_token", lambda cred: fake_claims())
+    r = client.post("/auth/google", json={"credential": "x" * 30, "guestId": guest["X-User-Id"]})
+    assert r.status_code == 200 and r.json()["migratedGuestData"] is True
+    assert "pp_session" in r.cookies
+
+    me = client.get("/me").json()  # cookie only, no guest header
+    assert me["account"]["email"] == "asha@example.com"
+    assert me["profile"]["name"] == "Asha"
+    assert len(client.get("/plan").json()["meals"]) == 21
+
+    # The old guest id can no longer be used to reach the data
+    client.post("/auth/logout")
+    client.cookies.clear()
+    fresh = client.get("/me", headers=guest).json()
+    assert fresh["profile"] is None
+
+    # Signing in again returns the same account, without migrating anything
+    r2 = client.post("/auth/google", json={"credential": "x" * 30, "guestId": hdr()["X-User-Id"]})
+    assert r2.json()["migratedGuestData"] is False and r2.json()["hasProfile"] is True
+    client.delete("/me")
+    client.cookies.clear()
+
+
+def test_requests_without_identity_are_rejected(client):
+    client.cookies.clear()
+    assert client.get("/me").status_code == 401
+    assert client.get("/me", headers={"X-User-Id": "g-" + "a" * 32}).status_code == 400
+
+
+def test_google_signin_rejects_bad_token(client, monkeypatch):
+    from app import auth
+
+    def boom(cred):
+        raise auth.AuthError("Google sign-in could not be verified")
+    monkeypatch.setattr(auth, "verify_google_token", boom)
+    assert client.post("/auth/google", json={"credential": "x" * 30}).status_code == 401
+
+
+def test_forged_session_cookie_is_ignored(client):
+    client.cookies.clear()
+    client.cookies.set("pp_session", "not-a-real-token")
+    assert client.get("/me").status_code == 401
+    client.cookies.clear()

@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/AppShell";
+import GoogleButton from "@/components/GoogleButton";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, Sheet, useToast } from "@/components/ui";
-import { api, useApi } from "@/lib/api";
+import { api, clearApiCache, setGuest, useApi } from "@/lib/api";
 import type { Targets } from "@/lib/types";
 
 const LABELS: Record<string, string> = { energy: "Energy", protein: "Protein", carbs: "Carbohydrate", fat: "Fat", fibre: "Fibre", iron: "Iron", calcium: "Calcium", zinc: "Zinc", b12: "Vitamin B12", vitd: "Vitamin D", ala: "Omega-3 ALA" };
@@ -34,7 +35,13 @@ export default function ProfilePage() {
     await api("/me", { method: "DELETE" });
     try { localStorage.clear(); } catch {}
     toast("All your data was deleted");
-    window.location.href = "/onboarding";
+    window.location.href = "/signin";
+  }
+  async function signOut() {
+    await api("/auth/logout", { method: "POST" });
+    setGuest(false);
+    clearApiCache();
+    window.location.href = "/signin";
   }
   async function toggleNotif(on: boolean) {
     if (on && "Notification" in window) {
@@ -49,6 +56,23 @@ export default function ProfilePage() {
     <div style={{ maxWidth: 820 }}>
       <div className="page-head"><div><h1>Profile &amp; data</h1><p className="muted">You&apos;re in control of what PlantPath knows.</p></div></div>
       <div className="stack">
+        <section className="card stack-sm" aria-labelledby="acct">
+          <h2 id="acct">Account</h2>
+          {me?.account ? (
+            <div className="row between">
+              <div className="row" style={{ flexWrap: "nowrap" }}>
+                {me.account.picture && <img src={me.account.picture} alt="" width={44} height={44} style={{ borderRadius: "50%" }} referrerPolicy="no-referrer" />}
+                <div><b>{me.account.name ?? "Signed in"}</b><div className="small muted">{me.account.email} · Google</div></div>
+              </div>
+              <button className="btn sm secondary" onClick={signOut}>Sign out</button>
+            </div>
+          ) : (
+            <>
+              <p className="small muted">You&apos;re using PlantPath as a guest, so your data lives only in this browser. Sign in with Google to keep it and use it on your phone and computer.</p>
+              <GoogleButton text="signin_with" onSignedIn={async (r) => { await reload(); toast(r.migratedGuestData ? "Signed in. Your plan and logs moved to your account." : "Signed in"); }} />
+            </>
+          )}
+        </section>
         {p ? (
           <section className="card stack-sm">
             <div className="row between"><h2>Your profile</h2><Link href="/onboarding" className="btn sm secondary"><Icon name="edit" size={16} /> Edit</Link></div>

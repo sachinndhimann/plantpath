@@ -8,8 +8,25 @@ from typing import Optional
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, Session, SQLModel, create_engine
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./plantpath.db")
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
+def _database_url() -> str:
+    url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+    if not url:
+        # Serverless filesystems are read-only except /tmp, and /tmp is not persistent:
+        # fine for a preview, but production needs a real Postgres DATABASE_URL.
+        return "sqlite:////tmp/plantpath.db" if os.environ.get("VERCEL") else "sqlite:///./plantpath.db"
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
+DATABASE_URL = _database_url()
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
+    pool_pre_ping=True,
+)
 
 
 def now_iso() -> str:
@@ -19,6 +36,11 @@ def now_iso() -> str:
 class User(SQLModel, table=True):
     id: str = Field(primary_key=True)
     created_at: str = Field(default_factory=now_iso)
+    google_sub: Optional[str] = Field(default=None, index=True, unique=True)
+    email: Optional[str] = None
+    display_name: Optional[str] = None
+    picture: Optional[str] = None
+    last_login_at: Optional[str] = None
     profile: Optional[dict] = Field(default=None, sa_column=Column(JSON))
     target_overrides: dict = Field(default_factory=dict, sa_column=Column(JSON))
     settings: dict = Field(default_factory=dict, sa_column=Column(JSON))
@@ -126,6 +148,24 @@ USER_TABLES = [Meal, Log, Pantry, CustomItem, Supplement, RecipeState, UserRecip
 
 def init_db() -> None:
     SQLModel.metadata.create_all(engine)
+    _add_missing_columns()
+
+
+def _add_missing_columns() -> None:
+    """Tiny dev-time migration: add new nullable columns to existing SQLite tables.
+    Use Alembic once the schema is on Postgres."""
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+    from sqlalchemy import inspect, text
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have and col.nullable:
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {col.type.compile(engine.dialect)}'))
 
 
 def get_session():

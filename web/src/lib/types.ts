@@ -37,7 +37,7 @@ export interface Profile {
   iodizedSalt: string; consentAt?: string;
 }
 
-export interface Me { id: string; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null }
+export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null }
 
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number; packUnit: string; price: number;
