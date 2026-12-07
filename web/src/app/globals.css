@@ -374,3 +374,19 @@ textarea.input { min-height: 110px; resize: vertical; }
 .where { list-style: none; padding: 0; }
 .where a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--leaf-dark); }
 .compare th .pimg { aspect-ratio: 4 / 3; width: 140px; border-radius: 12px; margin-bottom: 6px; }
+
+/* ---------------- Pricing / Pro ---------------- */
+.plans { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.plan-card { display: flex; flex-direction: column; gap: 10px; }
+.plan-card h2 { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.plan-card.pro { background: linear-gradient(160deg, #fff 0%, #eef4ec 100%); }
+.plan-card.current { outline: 2px solid var(--leaf); outline-offset: -2px; }
+.price-big { font-size: 28px; font-weight: 700; margin: 0; }
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.cmp-table th, .cmp-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cmp-table thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.cmp-table tbody th { font-weight: 500; }
+.seg button { display: inline-flex; align-items: center; gap: 4px; }
+.bars.dense { gap: 2px; }
+.bars.dense .b { border-radius: 4px 4px 2px 2px; }
+.bars.dense .col span { white-space: nowrap; overflow: visible; }

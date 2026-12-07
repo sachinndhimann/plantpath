@@ -46,6 +46,11 @@ class User(SQLModel, table=True):
     settings: dict = Field(default_factory=dict, sa_column=Column(JSON))
     plan_start: Optional[str] = None
     plan_accepted_at: Optional[str] = None
+    # Pro plan (see billing.py). pro_until is a Unix time; None = Free.
+    pro_until: Optional[int] = None
+    rzp_subscription_id: Optional[str] = None
+    rzp_status: Optional[str] = None
+    rzp_cancel_at_end: Optional[bool] = None
 
 
 class Meal(SQLModel, table=True):
@@ -152,10 +157,8 @@ def init_db() -> None:
 
 
 def _add_missing_columns() -> None:
-    """Tiny dev-time migration: add new nullable columns to existing SQLite tables.
-    Use Alembic once the schema is on Postgres."""
-    if not DATABASE_URL.startswith("sqlite"):
-        return
+    """Tiny migration: add new nullable columns to existing tables (SQLite or Postgres).
+    Move to Alembic before the schema needs renames or type changes."""
     from sqlalchemy import inspect, text
     insp = inspect(engine)
     with engine.begin() as conn:

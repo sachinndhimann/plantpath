@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import { BackLink, Callout, LoadingBlock } from "@/components/ui";
-import { api, useApi } from "@/lib/api";
+import { api, isProRequired, useApi } from "@/lib/api";
 import type { Ingredient, RecipeDetail } from "@/lib/types";
 
 type Row = { id: string; amount: string; optional: boolean };
@@ -28,6 +29,7 @@ function Editor() {
   const [url, setUrl] = useState("");
   const [urlMsg, setUrlMsg] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [paywall, setPaywall] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ function Editor() {
         ? await api<{ id: string }>(`/recipes/${editId}`, { method: "PUT", body })
         : await api<{ id: string }>("/recipes", { method: "POST", body });
       router.push(`/recipes/${res.id}`);
-    } catch (e) { setErr((e as Error).message); setBusy(false); }
+    } catch (e) { setErr((e as Error).message); setPaywall(isProRequired(e)); setBusy(false); }
   }
 
   const upd = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -106,7 +108,9 @@ function Editor() {
         </fieldset>
 
         <label className="field"><span>Steps, one per line</span><textarea className="input" required value={steps} onChange={(e) => setSteps(e.target.value)} /></label>
-        {err && <Callout kind="danger">{err}</Callout>}
+        {err && (paywall
+          ? <Callout kind="info" title="You've reached the Free recipe limit">{err} <Link href="/pricing" className="link">See PlantPath Pro</Link></Callout>
+          : <Callout kind="danger">{err}</Callout>)}
         <button className="btn" disabled={busy || !title || slots.length === 0}>{busy ? "Saving…" : "Save recipe"}</button>
       </form>
     </div>

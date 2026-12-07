@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, ReviewNote, useToast } from "@/components/ui";
-import { api, useApi } from "@/lib/api";
+import { api, isProRequired, useApi } from "@/lib/api";
 import { dayLabel, localISO } from "@/lib/format";
 
 type Progress = {
@@ -19,13 +19,14 @@ const STATUS_STYLE: Record<string, string> = { "on track": "green", "getting the
 
 function Bars({ series, k, target, unit }: { series: Progress["series"]; k: "energy" | "protein"; target: number; unit: string }) {
   const max = Math.max(target * 1.25, ...series.map((s) => s[k]));
+  const dense = series.length > 14;
   return (
-    <div className="bars" role="img" aria-label={`${k} logged per day for the last 7 days against an estimate of ${target} ${unit}`}>
+    <div className={`bars${dense ? " dense" : ""}`} style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }} role="img" aria-label={`${k} logged per day for the last ${series.length} days against an estimate of ${target} ${unit}`}>
       <div className="target" style={{ bottom: `calc(22px + (100% - 22px) * ${target / max})` }}><span>{target} {unit}</span></div>
-      {series.map((s) => (
+      {series.map((s, i) => (
         <div key={s.date} className="col">
           <div className="area">{s.logged ? <div className="b" style={{ height: `${(s[k] / max) * 100}%`, background: k === "energy" ? "var(--mustard)" : "var(--leaf)" }} title={`${s[k]} ${unit}`} /> : <div className="b empty" title="Not logged" />}</div>
-          <span className="tiny muted">{dayLabel(s.date, { weekday: "narrow" })}</span>
+          <span className="tiny muted">{dense ? (i % 7 === 0 ? dayLabel(s.date, { day: "numeric" }) : "") : dayLabel(s.date, { weekday: "narrow" })}</span>
         </div>
       ))}
     </div>
@@ -35,9 +36,11 @@ function Bars({ series, k, target, unit }: { series: Progress["series"]; k: "ene
 export default function ProgressPage() {
   const { me, reload: reloadMe } = useMe();
   const toast = useToast();
-  const { data, error, loading, reload } = useApi<Progress>(`/progress?end=${localISO()}&days=7`);
+  const [days, setDays] = useState(7);
+  const pro = me?.plan === "pro";
+  const { data, error, loading, reload } = useApi<Progress>(`/progress?end=${localISO()}&days=${pro ? days : 7}`);
   const [kg, setKg] = useState("");
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (error && !data && !isProRequired(error)) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !data) return <LoadingBlock rows={4} />;
   if (!data) return null;
 
@@ -49,7 +52,23 @@ export default function ProgressPage() {
 
   return (
     <div>
-      <div className="page-head"><div><h1>Progress</h1><p className="muted">The last 7 days, from what you logged. Planned meals don&apos;t count until you log them.</p></div></div>
+      <div className="page-head">
+        <div><h1>Progress</h1><p className="muted">The last {data.days} days, from what you logged. Planned meals don&apos;t count until you log them.</p></div>
+        <div className="seg" role="group" aria-label="Time range">
+          {[7, 30, 90].map((d) => (
+            <button key={d} aria-pressed={d === (pro ? days : 7)} onClick={() => setDays(d)}>
+              {d} days{d > 7 && !pro ? <Icon name="sprout" size={14} /> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!pro && days > 7 && (
+        <div style={{ marginBottom: 16 }}>
+          <Callout kind="info" title={`${days}-day trends are part of PlantPath Pro`}>
+            Free shows your last 7 days, including every nutrient note. <Link href="/pricing" className="link">See what Pro includes</Link>.
+          </Callout>
+        </div>
+      )}
 
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", marginBottom: 18 }}>
         <div className="card flat"><span className="small muted">Consistency</span><b style={{ display: "block", fontSize: 22 }} className="num">{data.consistency.logged} of {data.consistency.planned}</b><span className="tiny muted">planned meals logged</span></div>
@@ -67,7 +86,7 @@ export default function ProgressPage() {
         </div>
         <div className="stack">
           <section className="card stack">
-            <div className="row between"><h2>Nutrient coverage</h2><span className="badge outline">7-day average of logged days</span></div>
+            <div className="row between"><h2>Nutrient coverage</h2><span className="badge outline">{data.days}-day average of logged days</span></div>
             <table className="ntable">
               <thead><tr><th scope="col">Nutrient</th><th scope="col">Status</th><th scope="col">Avg / reference</th></tr></thead>
               <tbody>{data.coverage.map((c) => (

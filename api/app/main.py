@@ -13,12 +13,12 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, db
+from . import auth, billing, db
 from .affiliate import affiliate_url
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
@@ -180,7 +180,8 @@ class ProfileIn(BaseModel):
 def me(u: db.User = Depends(current_user)):
     return {"profile": u.profile, "settings": u.settings or {}, "planStart": u.plan_start,
             "planAcceptedAt": u.plan_accepted_at, "createdAt": u.created_at,
-            "account": ({"email": u.email, "name": u.display_name, "picture": u.picture} if u.google_sub else None)}
+            "account": ({"email": u.email, "name": u.display_name, "picture": u.picture} if u.google_sub else None),
+            "plan": "pro" if billing.is_pro(u) else "free"}
 
 
 @router.put("/me/profile")
@@ -421,8 +422,20 @@ def _recipe_data(rid: str, body: RecipeIn) -> dict:
     return d
 
 
+def _check_own_recipe_limit(s: Session, u: db.User) -> None:
+    limit = billing.own_recipe_limit(u)
+    if limit is None:
+        return
+    have = len(s.exec(select(db.UserRecipe.id).where(db.UserRecipe.user_id == u.id)).all())
+    if have >= limit:
+        raise HTTPException(402, billing.pro_required(
+            "recipes", f"Free accounts can keep {limit} of their own recipes. PlantPath Pro removes the limit, "
+                       "or you can delete one to make room."))
+
+
 @router.post("/recipes")
 def create_recipe(body: RecipeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    _check_own_recipe_limit(s, u)
     rid = "u-" + uuid.uuid4().hex[:10]
     s.add(db.UserRecipe(id=rid, user_id=u.id, data=_recipe_data(rid, body)))
     s.commit()
@@ -443,6 +456,7 @@ def update_recipe(rid: str, body: RecipeIn, u: db.User = Depends(current_user), 
 @router.post("/recipes/{rid}/duplicate")
 def duplicate_recipe(rid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     r = recipe_or_404(s, u.id, rid)
+    _check_own_recipe_limit(s, u)
     nid = "u-" + uuid.uuid4().hex[:10]
     data = {**r, "id": nid, "title": f"{r['title']} (my version)", "userCreated": True,
             "source": f"Adapted from {r['source']}"}
@@ -1044,8 +1058,12 @@ def del_supplement(sid: int, u: db.User = Depends(current_user), s: Session = De
 # ---------------------------------------------------------------- progress
 
 @router.get("/progress")
-def progress(end: str, days: int = Query(7, ge=1, le=60), u: db.User = Depends(current_user),
+def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), u: db.User = Depends(current_user),
              s: Session = Depends(db.get_session)):
+    if days > billing.history_limit(u):
+        raise HTTPException(402, billing.pro_required(
+            "history", f"Free accounts see the last {billing.FREE_HISTORY_DAYS} days. "
+                       "PlantPath Pro shows 30 and 90 day trends."))
     end_d = parse_date(end)
     start_d = end_d - timedelta(days=days - 1)
     targets = compute_targets(u.profile, u.target_overrides)
@@ -1115,6 +1133,98 @@ def del_weight(wid: int, u: db.User = Depends(current_user), s: Session = Depend
     if not w or w.user_id != u.id:
         raise HTTPException(404, "Not found")
     s.delete(w)
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- billing (Free / Pro)
+
+@router.get("/billing")
+def billing_status(u: db.User = Depends(current_user)):
+    return {**billing.status(u), "checkoutEnabled": billing.enabled(), "keyId": billing.key_id() or None,
+            "offers": billing.offers(), "features": billing.FEATURES, "signedIn": bool(u.google_sub)}
+
+
+class SubscribeIn(BaseModel):
+    interval: Literal["monthly", "yearly"]
+
+
+@router.post("/billing/subscribe")
+def billing_subscribe(body: SubscribeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not u.google_sub:
+        raise HTTPException(401, "Sign in with Google first, so Pro stays with your account on every device.")
+    if billing.is_pro(u):
+        raise HTTPException(400, "You already have PlantPath Pro.")
+    try:
+        sub = billing.create_subscription(u, body.interval)
+    except billing.BillingError as e:
+        raise HTTPException(503, str(e))
+    u.rzp_subscription_id, u.rzp_status, u.rzp_cancel_at_end = sub["id"], sub.get("status"), False
+    s.add(u)
+    s.commit()
+    return {"subscriptionId": sub["id"], "keyId": billing.key_id(),
+            "prefill": {"name": u.display_name or "", "email": u.email or ""}}
+
+
+class VerifyIn(BaseModel):
+    razorpay_payment_id: str = Field(min_length=4, max_length=64)
+    razorpay_subscription_id: str = Field(min_length=4, max_length=64)
+    razorpay_signature: str = Field(min_length=16, max_length=256)
+
+
+@router.post("/billing/verify")
+def billing_verify(body: VerifyIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if body.razorpay_subscription_id != u.rzp_subscription_id:
+        raise HTTPException(400, "This payment isn't for your current checkout.")
+    if not billing.checkout_signature_ok(body.razorpay_payment_id, body.razorpay_subscription_id,
+                                         body.razorpay_signature):
+        raise HTTPException(400, "We couldn't verify this payment. You haven't been charged twice; "
+                                 "please contact support if money left your account.")
+    try:
+        sub = billing.fetch_subscription(body.razorpay_subscription_id)
+    except billing.BillingError:
+        # Signature is genuine; the webhook will fill in the period end. Give a day meanwhile.
+        sub = {"id": body.razorpay_subscription_id, "status": "authenticated",
+               "current_end": billing._now() + 24 * 3600}
+    billing.apply_subscription(u, sub)
+    s.add(u)
+    s.commit()
+    return billing.status(u)
+
+
+@router.post("/billing/cancel")
+def billing_cancel(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not u.rzp_subscription_id or u.rzp_status not in billing.ACTIVE:
+        raise HTTPException(400, "There's no active subscription to cancel.")
+    try:
+        billing.cancel_subscription(u.rzp_subscription_id)
+    except billing.BillingError as e:
+        raise HTTPException(503, str(e))
+    u.rzp_cancel_at_end = True
+    s.add(u)
+    s.commit()
+    return billing.status(u)
+
+
+@router.post("/billing/webhook")
+async def billing_webhook(request: Request, s: Session = Depends(db.get_session)):
+    raw = await request.body()
+    if not billing.webhook_signature_ok(raw, request.headers.get("X-Razorpay-Signature")):
+        raise HTTPException(400, "Bad signature")
+    event = await request.json()
+    sub = ((event.get("payload") or {}).get("subscription") or {}).get("entity")
+    if not sub or not sub.get("id"):
+        return {"ok": True, "ignored": event.get("event")}
+    u = s.exec(select(db.User).where(db.User.rzp_subscription_id == sub["id"])).first()
+    if not u:
+        uid = (sub.get("notes") or {}).get("user_id")
+        u = s.get(db.User, uid) if isinstance(uid, str) else None
+        if u and u.rzp_subscription_id and u.rzp_subscription_id != sub["id"]:
+            u = None  # an older subscription; the current one decides
+    if not u:
+        return {"ok": True, "ignored": "unknown subscription"}
+    billing.apply_subscription(u, sub)
+    s.add(u)
     s.commit()
     return {"ok": True}
 

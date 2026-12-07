@@ -108,9 +108,20 @@ unless noted. Vercel only applies variables to new deployments, so **redeploy** 
 | `AMAZON_ASSOCIATE_TAG` | api | empty | Your Amazon.in Associates tracking ID (e.g. `yourname-21`). Adds `?tag=` to Amazon buy links and labels them "Affiliate link". |
 | `CUELINKS_CID` | api | empty | Your Cuelinks publisher ID. Sends non-Amazon buy links through Cuelinks (pays only for merchants in its network, e.g. BigBasket) and labels them. |
 | `AFFILIATE_LINKS` | api | empty | JSON of direct brand deals, `{"product-id": "https://brand.in/?ref=you"}`. Wins over the two above. Must be `https://`. Product IDs are in `api/app/data/products.py`. |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | api | empty | Razorpay API keys (Dashboard → Account & Settings → API keys). Use test keys first. Pro checkout stays off until these and a plan id are set. |
+| `RAZORPAY_PLAN_MONTHLY` / `RAZORPAY_PLAN_YEARLY` | api | empty | `plan_…` ids from Dashboard → Subscriptions → Plans. Set one or both; the price shown in the app is read from the plan. |
+| `RAZORPAY_WEBHOOK_SECRET` | api | empty | Secret of a webhook pointing at `https://<your-domain>/api/billing/webhook` with the `subscription.*` events. Keeps renewals and cancellations in sync. |
+| `PRO_EMAILS` | api | empty | Comma-separated Google emails that get Pro without paying (you, testers, a nutritionist). |
 | `API_URL` | web | `http://localhost:8000` | Local development only: where Next.js proxies `/api/*`. Ignored on Vercel, where `vercel.json` routes `/api/*`. |
 
 Vercel sets `VERCEL`, `VERCEL_ENV` and friends itself; don't add them.
+
+### Free and Pro plans
+
+Pro is defined in `api/app/billing.py` (limits and the comparison table in one place). Free keeps the full meal plan,
+logging, recipes, products, grocery list, every safety note and data export/deletion. Pro adds 30 and 90 day progress
+trends and unlimited own recipes (Free: 3). Pro needs Google sign-in, so it follows the account across devices.
+To switch on payments: create the plan(s) in Razorpay, set the Razorpay variables above, add the webhook, redeploy.
 
 ### After the first deployment
 

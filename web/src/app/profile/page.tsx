@@ -73,6 +73,12 @@ export default function ProfilePage() {
             </>
           )}
         </section>
+        <section className="card stack-sm" aria-labelledby="plan-h">
+          <div className="row between">
+            <div><h2 id="plan-h">Your plan</h2><p className="small muted" style={{ margin: 0 }}>{me?.plan === "pro" ? "PlantPath Pro. Thank you for supporting PlantPath." : "Free. Everything you need to eat well, including all safety notes."}</p></div>
+            <Link href="/pricing" className="btn sm secondary"><Icon name="sprout" size={16} /> {me?.plan === "pro" ? "Manage" : "See Pro"}</Link>
+          </div>
+        </section>
         {p ? (
           <section className="card stack-sm">
             <div className="row between"><h2>Your profile</h2><Link href="/onboarding" className="btn sm secondary"><Icon name="edit" size={16} /> Edit</Link></div>
