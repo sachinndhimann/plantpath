@@ -1,0 +1,60 @@
+name: Product finder
+
+# Once a day, reads the seller catalogues listed in api/app/data/finder_sources.py, drafts entries
+# for vegan products we don't list yet, and ranks the cheapest 20 per category by price per 100 g
+# (per litre for drinks). It never edits the live catalogue:
+#   * the ranking shows in the job summary and as the "product-finder-report" artifact every day
+#   * if there are NEW products, it opens a pull request that adds them to
+#     api/app/data/product_candidates.json plus docs/PRODUCT_FINDER.md for you to review
+# To publish a candidate, copy its entry from product_candidates.json into data/products.py after
+# checking the pack. Needs no secrets. Opening a PR needs Settings > Actions > General >
+# "Allow GitHub Actions to create and approve pull requests" turned on; if it is off the job still
+# publishes the report and says so.
+on:
+  schedule:
+    - cron: "0 22 * * *"   # 03:30 IST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: api/requirements.txt
+      - name: Install
+        run: pip install -r api/requirements.txt
+      - name: Find products
+        working-directory: api
+        run: python -m app.finder | tee ../finder.log
+      - name: Publish report
+        run: |
+          cat docs/PRODUCT_FINDER.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: product-finder-report
+          path: docs/PRODUCT_FINDER.md
+      - name: Open a PR for new products
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- api/app/data/product_candidates.json; then
+            echo "No new products today."; exit 0
+          fi
+          branch="finder/$(date -u +%F)"
+          git config user.name "plantpath-product-finder"
+          git config user.email "actions@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add api/app/data/product_candidates.json docs/PRODUCT_FINDER.md
+          git commit -m "Product finder: new candidates $(date -u +%F)"
+          git push -u origin "$branch"
+          { echo "New vegan products found on seller sites. Each is a DRAFT in \`api/app/data/product_candidates.json\`: check the pack and listing, then copy the ones you want into \`api/app/data/products.py\`."; echo; echo '```'; cat finder.log; echo '```'; echo; echo "The cheapest-20 ranking per category is in docs/PRODUCT_FINDER.md."; } > body.md
+          gh pr create --title "Product finder: new candidates $(date -u +%F)" --body-file body.md --base "${{ github.event.repository.default_branch }}" \
+            || echo "::warning::Could not open a PR. Enable 'Allow GitHub Actions to create and approve pull requests' in repo settings, or merge branch $branch by hand."
