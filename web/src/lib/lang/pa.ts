@@ -181,6 +181,8 @@ export const pa: Record<string, string> = {
   "Your food preferences": "ਤੁਹਾਡੀ ਖਾਣੇ ਦੀ ਪਸੰਦ",
   "Your pace": "ਤੁਹਾਡੀ ਰਫ਼ਤਾਰ",
   "Your week in words": "ਤੁਹਾਡਾ ਹਫ਼ਤਾ ਸ਼ਬਦਾਂ ਵਿੱਚ",
+  "Includes {n} g protein from your protein powder.": "ਇਸ ਵਿੱਚ ਤੁਹਾਡੇ ਪ੍ਰੋਟੀਨ ਪਾਊਡਰ ਤੋਂ {n} ਗ੍ਰਾਮ ਪ੍ਰੋਟੀਨ ਸ਼ਾਮਲ ਹੈ।",
+  "plus {n} g from your protein powder": "ਨਾਲ ਪ੍ਰੋਟੀਨ ਪਾਊਡਰ ਤੋਂ {n} ਗ੍ਰਾਮ",
   "We couldn’t find that": "ਸਾਨੂੰ ਉਹ ਨਹੀਂ ਮਿਲਿਆ",
   "It may have been removed, or the link is out of date.": "ਹੋ ਸਕਦਾ ਹੈ ਇਹ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੋਵੇ, ਜਾਂ ਲਿੰਕ ਪੁਰਾਣਾ ਹੋਵੇ।",
   "Back to Home": "ਹੋਮ ’ਤੇ ਵਾਪਸ",

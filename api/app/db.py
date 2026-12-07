@@ -121,6 +121,7 @@ class Supplement(SQLModel, table=True):
     label_verified: bool = False
     reminder: bool = False
     clinician_note: Optional[str] = None
+    scoops: Optional[float] = None  # protein powder: scoops per day (amount = grams of protein per scoop)
 
 
 class RecipeState(SQLModel, table=True):

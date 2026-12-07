@@ -857,3 +857,26 @@ def test_bananas_are_counted_not_weighed():
     assert pieces_for("banana", 640) == {"count": 6, "label": "bananas"}
     assert pieces_for("banana", 50) == {"count": 1, "label": "banana"}
     assert pieces_for("onion", 300) is None
+
+
+def test_protein_powder_counts_and_resizes_plan(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    today = date.today().isoformat()
+    base = client.get(f"/today?date={today}", headers=h).json()
+    assert base["powderProtein"] == 0
+    bad = {"product": "Whey X", "nutrient": "protein", "amount": 400, "unit": "g", "scoops": 1, "schedule": "Daily", "startDate": today}
+    assert client.post("/supplements", json=bad, headers=h).status_code == 400   # label value, not a scoop
+    bad2 = {**bad, "amount": 24, "unit": "mg"}
+    assert client.post("/supplements", json=bad2, headers=h).status_code == 400
+    ok = {**bad, "amount": 24, "scoops": 2}
+    r = client.post("/supplements", json=ok, headers=h)
+    assert r.status_code == 200 and r.json()["scoops"] == 2
+    t = client.get(f"/today?date={today}", headers=h).json()
+    assert t["powderProtein"] == 48 and t["consumed"].get("protein", 0) >= 48
+    plan = client.post("/plan/generate", json={"start": today}, headers=h).json()
+    assert all(d["powderProtein"] == 48 for d in plan["days"])
+    # Stopping it removes it
+    sid = r.json()["id"]
+    client.put(f"/supplements/{sid}", json={**ok, "stopDate": "2000-01-01", "startDate": "1999-01-01"}, headers=h)
+    assert client.get(f"/today?date={today}", headers=h).json()["powderProtein"] == 0
