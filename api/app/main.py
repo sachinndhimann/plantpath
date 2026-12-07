@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, billing, db, privacy
+from . import auth, billing, db, labels, privacy
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
@@ -154,10 +154,26 @@ def health(billing_check: bool = Query(False, alias="billing")):
     out = {"ok": True, "database": db.DATABASE_KIND}
     if billing_check:
         out["billing"] = billing.diagnostics(live=True)
+    out["labels"] = {"jobConfigured": bool(labels.job_token()), "visionEnabled": labels.vision_enabled()}
     if db.EPHEMERAL:
         out["warning"] = ("No DATABASE_URL: data is kept in a temporary file per server instance, "
                           "so accounts and plans can disappear or not be found. Set DATABASE_URL to Postgres.")
     return out
+
+
+@router.post("/admin/labels/refresh")
+def refresh_labels(authorization: Optional[str] = Header(None), force: bool = False, id: Optional[str] = None,
+                   s: Session = Depends(db.get_session)):
+    """Read nutrition panels for products that lack them. Protected by LABELS_TOKEN (or CRON_SECRET).
+    Runs from a scheduled job, not at user request. `id` re-reads one product; `force` ignores the recheck gap."""
+    if not labels.job_token():
+        raise HTTPException(503, "Set LABELS_TOKEN on the host to enable this job")
+    if not labels.token_ok(authorization):
+        raise HTTPException(401, "Bad token")
+    if id and id not in PRODUCTS_BY_ID:
+        raise HTTPException(404, "Product not found")
+    done = labels.refresh(s, force=force, only=id)
+    return {"visionEnabled": labels.vision_enabled(), "processed": len(done), "results": done}
 
 
 @router.get("/catalog/ingredients")
@@ -983,7 +999,8 @@ def clear_extras(u: db.User = Depends(current_user), s: Session = Depends(db.get
 
 # ---------------------------------------------------------------- products
 
-def product_out(p: dict, saved: set[str], city: str | None = None) -> dict:
+def product_out(p: dict, saved: set[str], city: str | None = None, facts: dict | None = None) -> dict:
+    p = labels.merged(p, (facts or {}).get(p["id"]))
     prot = p["per100"].get("protein")
     unit_factor = p["packSize"] / 100 if p["packSize"] and p["packUnit"] in ("g", "ml") else None
     protein_per_100rs = round(prot * unit_factor / p["price"] * 100, 1) if prot and unit_factor else None
@@ -1013,7 +1030,8 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
     that the seller says are not delivered to that city (marketplace listings stay)."""
     saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
     city = _city_for(u, city)
-    out = [product_out(p, saved, city) for p in PRODUCTS
+    facts = labels.facts_map(s)
+    out = [product_out(p, saved, city, facts) for p in PRODUCTS
            if (not category or p["category"] == category)
            and (not q or q.lower() in (p["brand"] + " " + p["name"] + " " + p["category"] + " " + p["ingredients"]).lower())]
     if sort == "protein-value":
@@ -1050,7 +1068,7 @@ def product_detail(pid: str, city: Optional[str] = None, u: db.User = Depends(cu
     text = (p["allergens"] + " " + p["ingredients"]).lower()
     conflicts = [a for a in allergies if words[a] in text or (a == "tree-nut" and "cashew" in text)]
     guides = [{"id": g["id"], "title": g["title"]} for g in STAPLES if any(pid in b["productIds"] for b in g["buy"])]
-    return {**product_out(p, saved, _city_for(u, city)), "recipes": recipes, "allergyConflicts": conflicts, "guides": guides}
+    return {**product_out(p, saved, _city_for(u, city), labels.facts_map(s)), "recipes": recipes, "allergyConflicts": conflicts, "guides": guides}
 
 
 # ---------------------------------------------------------------- make it yourself

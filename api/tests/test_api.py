@@ -572,3 +572,77 @@ def test_withdraw_consent_erases_data(client):
     me = client.get("/me", headers=h).json()
     assert me["profile"] is None
     assert client.get("/me/export", headers=h).json()["weight"] == []
+
+
+# ------------------------------------------------------------ pack-label reader
+
+from app import labels  # noqa: E402
+
+TWO_COL = """Nutrition Information
+Per 100 g | Per serving (30 g)
+Energy | 447 kcal | 134 kcal
+Protein | 28.9 g | 8.7 g
+Carbohydrates | 18.2 g | 5.5 g
+Total Fat | 24.9 g | 7.5 g
+Dietary Fibre | 16 g | 4.8 g
+Sodium | 540 mg | 162 mg
+"""
+
+
+def test_parse_two_column_panel_takes_per_100g():
+    v, serving = labels.parse_text(TWO_COL)
+    assert v == {"energy": 447, "protein": 28.9, "carbs": 18.2, "fat": 24.9, "fibre": 16}
+    assert serving == 30
+
+
+def test_parse_per_serving_only_scales_to_100g():
+    v, _ = labels.parse_text("Nutritional values per serving (25 g)\nEnergy 100 kcal\nProtein 10 g\nTotal Fat 2 g\nCarbohydrate 5 g")
+    assert v["protein"] == 40 and v["energy"] == 400
+
+
+def test_parse_per_serving_without_size_is_ignored_and_kj_converted():
+    assert labels.parse_text("Per serving\nProtein 10 g")[0] == {}
+    v, _ = labels.parse_text("Typical values per 100 g\nEnergy 760 kJ\nProtein 12 g")
+    assert v["energy"] == 182 and v["protein"] == 12
+
+
+def test_parse_rejects_impossible_values():
+    assert labels.parse_text("Per 100 g\nProtein 80 g\nCarbohydrate 60 g\nFat 30 g")[0] == {}
+    assert labels.parse_text("Just a description with no numbers")[0] == {}
+
+
+def test_vision_reply_scaling_and_sanity():
+    ok = '{"found": true, "basis": "perServing", "servingSizeG": 50, "values": {"protein": 10, "energy": 200}}'
+    assert labels.parse_vision_reply("Here: " + ok)[0] == {"protein": 20.0, "energy": 400.0}
+    assert labels.parse_vision_reply('{"found": false}')[0] == {}
+    assert labels.parse_vision_reply('{"found": true, "basis": "perServing", "values": {"protein": 10}}')[0] == {}
+    assert labels.parse_vision_reply('{"found": true, "basis": "per100", "values": {"protein": 90, "fat": 40}}')[0] == {}
+    assert labels.parse_vision_reply("not json")[0] == {}
+
+
+def test_label_job_fills_gaps_only_and_is_protected(client, monkeypatch):
+    pid = "hello-tempayy-tawa-masala-crumbles"
+    # The job is off until a token is set, and rejects bad tokens.
+    monkeypatch.delenv("LABELS_TOKEN", raising=False)
+    monkeypatch.delenv("CRON_SECRET", raising=False)
+    assert client.post("/admin/labels/refresh").status_code == 503
+    monkeypatch.setenv("LABELS_TOKEN", "s3cret")
+    assert client.post("/admin/labels/refresh").status_code == 401
+    assert client.post("/admin/labels/refresh", headers={"Authorization": "Bearer nope"}).status_code == 401
+
+    monkeypatch.setattr(labels, "fetch_page", lambda url: {"text": TWO_COL, "images": [], "blocked": False})
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    h = {"Authorization": "Bearer s3cret"}
+    out = client.post(f"/admin/labels/refresh?id={pid}", headers=h).json()
+    assert out["processed"] == 1 and out["results"][0]["status"] == "ok"
+    p = client.get(f"/products/{pid}", headers=hdr()).json()
+    assert p["per100"]["protein"] == 28.9 and p["per100Source"]["protein"] == "page-text"
+    assert p["labelReadAt"] and p["proteinPer100Rs"] is None or p["proteinPer100Rs"] > 0
+    # A seller-stated catalogue value is never overwritten.
+    seeded = "blue-tribe-tandoori-chaap-250g"
+    out = client.post(f"/admin/labels/refresh?id={seeded}", headers=h).json()
+    q = client.get(f"/products/{seeded}", headers=hdr()).json()
+    assert q["per100"]["protein"] == 12 and "protein" not in q.get("per100Source", {})
+    # Health reports configuration as booleans only.
+    hh = client.get("/health").json()["labels"]
+    assert hh == {"jobConfigured": True, "visionEnabled": False}

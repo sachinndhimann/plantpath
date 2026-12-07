@@ -1,0 +1,27 @@
+name: Read product labels
+
+# Calls the protected /api/admin/labels/refresh endpoint once a day so the compare table
+# fills in from seller pages and pack photos. Needs two repository secrets:
+#   SITE_URL      e.g. https://plantpath-nu.vercel.app   (no trailing slash)
+#   LABELS_TOKEN  the same value as LABELS_TOKEN on Vercel
+# Without them the job just skips. You can also run it by hand from the Actions tab.
+on:
+  schedule:
+    - cron: "30 21 * * *"   # 03:00 IST
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh product labels
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          LABELS_TOKEN: ${{ secrets.LABELS_TOKEN }}
+        run: |
+          if [ -z "$SITE_URL" ] || [ -z "$LABELS_TOKEN" ]; then
+            echo "SITE_URL or LABELS_TOKEN not set; skipping."
+            exit 0
+          fi
+          curl -fsS --max-time 170 -X POST "$SITE_URL/api/admin/labels/refresh" \
+            -H "Authorization: Bearer $LABELS_TOKEN" | tee result.json

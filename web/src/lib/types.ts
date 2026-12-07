@@ -50,6 +50,8 @@ export interface Product {
   saved: boolean; supplementNote?: string; recipes?: { id: string; title: string; art: DishArt; hue: string }[];
   allergyConflicts?: string[];
   delivery: Delivery; guides?: { id: string; title: string }[];
+  /** Where label-read values came from: nutrient -> "page-text" | "pack-label-image". Seller-stated values are not listed. */
+  per100Source?: Record<string, string>; labelReadAt?: string;
 }
 
 /** How a product's primary listing reaches a city. `fit` is null until a city is chosen. */

@@ -117,7 +117,15 @@ export default function ProductPage() {
                   <tr key={c}><td>{l}</td><td className="num">{fmtNum(per[c], 2)} {u}</td>{p.servingSize && <td className="num">{fmtNum(per[c] * p.servingSize / 100, 2)} {u}</td>}</tr>
                 ))}</tbody>
               </table>
-              <p className="tiny muted">Source: the seller&apos;s listing, read {p.checkedAt}. Only the values the seller lists are shown.</p>
+              <p className="tiny muted">Source: the seller&apos;s listing, read {p.checkedAt}. Only values printed by the seller are shown; we never estimate.</p>
+              {p.per100Source && Object.values(p.per100Source).includes("pack-label-image") && (
+                <Callout kind="info" title="Some values were read from the pack photo">
+                  {ROWS.filter(([c]) => p.per100Source?.[c] === "pack-label-image").map(([, l]) => l).join(", ")} {Object.values(p.per100Source).filter((v) => v === "pack-label-image").length > 1 ? "were" : "was"} read from the label image by software on {p.labelReadAt}. It can misread, so check the pack you buy.
+                </Callout>
+              )}
+              {p.per100Source && !Object.values(p.per100Source).includes("pack-label-image") && (
+                <p className="tiny muted">Values not in the first listing were read from the seller&apos;s page text on {p.labelReadAt}.</p>
+              )}
             </section>
           ) : (
             <Callout kind="info" title="No nutrition panel on the listing">
