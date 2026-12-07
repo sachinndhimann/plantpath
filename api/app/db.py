@@ -140,6 +140,17 @@ class ProductSave(SQLModel, table=True):
     product_id: str = Field(primary_key=True)
 
 
+class ProductFacts(SQLModel, table=True):
+    """Nutrition read from a seller's page or pack photo (see labels.py). Fills gaps only."""
+    product_id: str = Field(primary_key=True)
+    per100: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    sources: dict = Field(default_factory=dict, sa_column=Column(JSON))  # nutrient -> "page-text" | "pack-label-image"
+    serving_size_g: Optional[float] = None
+    status: str = "none"  # ok | none | blocked | error
+    note: str = ""
+    checked_at: str = ""
+
+
 class Report(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: str

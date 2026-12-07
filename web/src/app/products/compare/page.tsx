@@ -8,6 +8,8 @@ import { useApi } from "@/lib/api";
 import { fmtNum, rupees } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
+const KEY_OF: Record<string, string> = { "Protein / 100": "protein", "Carbs / 100": "carbs", "Fat / 100": "fat", "Fibre / 100": "fibre", "Energy / 100": "energy", "Calcium / 100": "calcium", "B12 / 100": "b12" };
+
 export default function ComparePage() {
   return <Suspense fallback={<LoadingBlock />}><Compare /></Suspense>;
 }
@@ -27,6 +29,9 @@ function Compare() {
     ["Protein / 100", (p) => (p.per100.protein != null ? `${p.per100.protein} g` : "Not on listing"), (p) => p.per100.protein],
     ["Protein per ₹100", (p) => (p.proteinPer100Rs != null ? `${p.proteinPer100Rs} g` : "–"), (p) => p.proteinPer100Rs],
     ["Energy / 100", (p) => (p.per100.energy != null ? `${fmtNum(p.per100.energy)} kcal` : "–")],
+    ["Carbs / 100", (p) => (p.per100.carbs != null ? `${fmtNum(p.per100.carbs)} g` : "–")],
+    ["Fat / 100", (p) => (p.per100.fat != null ? `${fmtNum(p.per100.fat)} g` : "–")],
+    ["Fibre / 100", (p) => (p.per100.fibre != null ? `${fmtNum(p.per100.fibre)} g` : "–")],
     ["Calcium / 100", (p) => (p.per100.calcium != null ? `${fmtNum(p.per100.calcium)} mg` : "–"), (p) => p.per100.calcium],
     ["B12 / 100", (p) => (p.per100.b12 != null ? `${p.per100.b12} µg` : "–")],
     ["Vegan status", (p) => (p.veganLabelChecked ? "Listed as vegan" : "Unverified")],
@@ -49,12 +54,12 @@ function Compare() {
               return (
                 <tr key={label}><th scope="row">{label}</th>{ps.map((p) => {
                   const isBest = b != null && score && score(p) === b && ps.length > 1;
-                  return <td key={p.id} className="num" style={{ whiteSpace: "normal" }}>{render(p)}{isBest && <span className="badge green" style={{ marginLeft: 6 }}>Best</span>}</td>;
+                  return <td key={p.id} className="num" style={{ whiteSpace: "normal" }}>{render(p)}{p.per100Source && Object.values(p.per100Source).includes("pack-label-image") && label.endsWith("/ 100") && p.per100Source[KEY_OF[label]] === "pack-label-image" && " *"}{isBest && <span className="badge green" style={{ marginLeft: 6 }}>Best</span>}</td>;
                 })}</tr>
               );
             })}</tbody>
           </table>
-          <p className="tiny muted" style={{ marginTop: 10 }}>&quot;Best&quot; marks the highest value (lowest for price) among these products only, using values the sellers list. Prices checked {ps[0]?.checkedAt}.</p>
+          <p className="tiny muted" style={{ marginTop: 10 }}>&quot;Best&quot; marks the highest value (lowest for price) among these products only, using values the sellers list. Values marked * were read from a pack photo by software and can be wrong; check the pack. Prices checked {ps[0]?.checkedAt}.</p>
         </div>
       )}
     </div>
