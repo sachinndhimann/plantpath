@@ -17,6 +17,7 @@ export default function ProfilePage() {
   const { data: targets, error, reload: reloadT, setData } = useApi<Targets>("/me/targets");
   const [editT, setEditT] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [withdraw, setWithdraw] = useState(false);
   const [exported, setExported] = useState<string | null>(null);
   const p = me?.profile;
 
@@ -32,9 +33,9 @@ export default function ProfilePage() {
     } catch { setExported(text); }
   }
   async function deleteAll() {
-    await api("/me", { method: "DELETE" });
+    await api(withdraw ? "/me/consent/withdraw" : "/me", { method: withdraw ? "POST" : "DELETE" });
     try { localStorage.clear(); } catch {}
-    toast("All your data was deleted");
+    toast(withdraw ? "Consent withdrawn and your data deleted" : "All your data was deleted");
     window.location.href = "/signin";
   }
   async function signOut() {
@@ -116,10 +117,11 @@ export default function ProfilePage() {
         <section className="card stack-sm">
           <h2>Your data</h2>
           <p className="small muted">Your profile, plan, logs, pantry, recipes and supplements are stored to personalise PlantPath. We don&apos;t sell data or show it to brands. Sponsored products are always labelled.</p>
-          {p?.consentAt && <p className="tiny muted">Consent given {new Date(p.consentAt).toLocaleDateString("en-IN")}.</p>}
+          {p?.consentAt && <p className="tiny muted">Consent given {new Date(p.consentAt).toLocaleDateString("en-IN")}{p.consentVersion ? ` (privacy notice ${p.consentVersion})` : ""}. <Link href="/privacy">Read the privacy notice</Link>{me?.privacy?.contact && <> · Privacy requests: <a href={`mailto:${me.privacy.contact}`}>{me.privacy.contact}</a></>}</p>}
           <div className="row">
             <button className="btn secondary" onClick={exportData}><Icon name="copy" size={18} /> Export my data</button>
-            <button className="btn danger" onClick={() => setConfirmDel(true)}><Icon name="trash" size={18} /> Delete everything</button>
+            <button className="btn danger" onClick={() => { setWithdraw(false); setConfirmDel(true); }}><Icon name="trash" size={18} /> Delete everything</button>
+            <button className="btn secondary" onClick={() => { setWithdraw(true); setConfirmDel(true); }}>Withdraw consent</button>
           </div>
           {exported && <textarea className="input" readOnly rows={8} value={exported} aria-label="Exported data" onFocus={(e) => e.currentTarget.select()} />}
         </section>
@@ -131,10 +133,11 @@ export default function ProfilePage() {
 
       {editT && targets && <TargetsSheet targets={targets} onClose={() => setEditT(false)} onSaved={(t) => { setData(t); setEditT(false); toast("Targets updated"); }} />}
       {confirmDel && (
-        <Sheet title="Delete all your data?" onClose={() => setConfirmDel(false)}>
+        <Sheet title={withdraw ? "Withdraw consent?" : "Delete all your data?"} onClose={() => setConfirmDel(false)}>
           <div className="stack">
-            <p>This permanently removes your profile, plans, logs, pantry, recipes, supplements and saved items. It can&apos;t be undone. You may want to export first.</p>
-            <div className="row"><button className="btn danger" onClick={deleteAll}>Yes, delete everything</button><button className="btn secondary" onClick={() => setConfirmDel(false)}>Cancel</button></div>
+            <p>{withdraw ? "Withdrawing consent stops PlantPath using your data, and PlantPath can't work without it, so this also deletes everything. " : ""}This permanently removes your profile, plans, logs, pantry, recipes, supplements and saved items. It can&apos;t be undone. You may want to export first.</p>
+            {me?.plan === "pro" && <Callout kind="safety" title="You have Pro">Cancel your subscription from the Pricing page first, so you aren&apos;t charged after your account is gone.</Callout>}
+            <div className="row"><button className="btn danger" onClick={deleteAll}>{withdraw ? "Yes, withdraw and delete" : "Yes, delete everything"}</button><button className="btn secondary" onClick={() => setConfirmDel(false)}>Cancel</button></div>
           </div>
         </Sheet>
       )}

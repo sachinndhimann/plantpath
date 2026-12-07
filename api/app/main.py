@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, billing, db
+from . import auth, billing, db, privacy
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
@@ -191,6 +191,7 @@ class ProfileIn(BaseModel):
     allergies: list[Literal["peanut", "soy", "gluten", "tree-nut", "sesame", "mustard"]] = []
     iodizedSalt: Literal["yes", "no", "unsure"] = "unsure"
     consent: bool
+    adult: bool = False  # I am 18 or older
 
 
 @router.get("/me")
@@ -198,15 +199,28 @@ def me(u: db.User = Depends(current_user)):
     return {"profile": u.profile, "settings": u.settings or {}, "planStart": u.plan_start,
             "planAcceptedAt": u.plan_accepted_at, "createdAt": u.created_at,
             "account": ({"email": u.email, "name": u.display_name, "picture": u.picture} if u.google_sub else None),
-            "plan": "pro" if billing.is_pro(u) else "free"}
+            "plan": "pro" if billing.is_pro(u) else "free",
+            "privacy": {"version": privacy.VERSION, "acceptedVersion": (u.profile or {}).get("consentVersion"),
+                        "contact": privacy.contact()}}
+
+
+@router.get("/privacy")
+def privacy_notice():
+    return privacy.notice()
 
 
 @router.put("/me/profile")
 def put_profile(body: ProfileIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if not body.consent:
         raise HTTPException(400, "Consent is needed to store your profile")
-    data = body.model_dump(exclude={"consent"})
-    data["consentAt"] = (u.profile or {}).get("consentAt") or db.now_iso()
+    if not body.adult:
+        raise HTTPException(400, "PlantPath is for people aged 18 and over")
+    data = body.model_dump(exclude={"consent", "adult"})
+    old = u.profile or {}
+    same = old.get("consentVersion") == privacy.VERSION
+    data["consentAt"] = old.get("consentAt") if same and old.get("consentAt") else db.now_iso()
+    data["consentVersion"] = privacy.VERSION
+    data["adultConfirmed"] = True
     u.profile = data
     s.add(u)
     s.commit()
@@ -273,6 +287,16 @@ def delete_me(response: Response, u: db.User = Depends(current_user), s: Session
     s.commit()
     auth.clear_session(response)
     return {"deleted": True}
+
+
+@router.post("/me/consent/withdraw")
+def withdraw_consent(response: Response, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """Withdrawing consent stops all processing, which for PlantPath means erasing the data."""
+    _delete_user_data(s, u.id)
+    s.delete(u)
+    s.commit()
+    auth.clear_session(response)
+    return {"withdrawn": True, "deleted": True}
 
 
 def _delete_user_data(s: Session, user_id: str) -> None:

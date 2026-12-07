@@ -24,7 +24,7 @@ export default function SignIn() {
         {cfg?.guestAllowed !== false && <button className="btn ghost" style={{ justifySelf: "start" }} onClick={async () => { setGuest(true); clearApiCache(); await reload(); router.replace("/onboarding"); }}>
           Try it without an account
         </button>}
-        <p className="tiny muted">{cfg?.guestAllowed !== false && "As a guest, your data stays in this browser. Sign in later from Profile to keep it. "}We only use your Google name, email and photo to identify your account.</p>
+        <p className="tiny muted">{cfg?.guestAllowed !== false && "As a guest, your data stays in this browser. Sign in later from Profile to keep it. "}We only use your Google name, email and photo to identify your account. <a href="/privacy">Privacy notice</a></p>
       </div>
     </div>
   );

@@ -28,7 +28,7 @@ Source: *PlantPath Product design & build handoff* (December 2026).
 1. **Products**: the catalogue now uses real listings (read 7 Dec 2026). Before launch: check each physical pack for the full nutrition panel and cross-contact statement (many sellers don't list them online), confirm image rights with brands (photos are hotlinked from seller listings), and decide whether to add affiliate links (none today).
 2. **Prices**: prices are a dated snapshot from each linked listing. Decide on a refresh job (e.g. weekly) and how to handle out-of-stock items (Chanza showed sold out on its own site on 7 Dec).
 3. **Recipe photography**: source and licence. Illustrations are used until then.
-4. **Accounts and privacy**: login method, hosting region, and DPDP Act 2023 compliance (consent records, deletion SLAs).
+4. **Accounts and privacy**: Google sign-in is in. DPDP groundwork is in (privacy notice at `/privacy`, stored consent date and version, 18+ confirmation, withdraw-consent = erase). Still needed: a lawyer's review of the notice, a grievance contact (set `GRIEVANCE_EMAIL` on the host), the database region, a re-consent prompt when the notice version changes, and a policy for any under-18 sign-up (blocked for now).
 5. **Hosting**: e.g. Vercel for `web/` and Render/Fly/Railway for `api/` with managed Postgres.
 6. **Languages**: Hindi and regional language support.
 7. **Reminders**: push notifications need a push service and VAPID keys; the opt-in UI and stored preference are in place.

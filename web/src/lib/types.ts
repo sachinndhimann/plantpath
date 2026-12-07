@@ -36,10 +36,10 @@ export interface Profile {
   name: string; diet: string; pace: string; goals: string[]; ageRange: string; refGroup: "woman" | "man";
   heightCm?: number | null; weightKg?: number | null; activity: string; mealsPerDay: 3 | 4; cookTime: string;
   weeklyBudget: number; household: number; cuisines: string[]; dislikes: string[]; allergies: string[];
-  iodizedSalt: string; consentAt?: string;
+  iodizedSalt: string; consentAt?: string; consentVersion?: string;
 }
 
-export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean; city?: string }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro" }
+export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean; city?: string }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro"; privacy?: { version: string; acceptedVersion: string | null; contact: string | null } }
 
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;
@@ -82,4 +82,10 @@ export interface Billing {
   checkoutEnabled: boolean; keyId: string | null; signedIn: boolean;
   offers: { interval: "monthly" | "yearly"; amount: number; currency: string }[];
   features: { key: string; label: string; free: string; pro: string }[];
+}
+
+export interface PrivacyNotice {
+  version: string; contact: string | null; minAge: number;
+  collect: { what: string; detail: string }[]; why: string[]; notDoing: string[];
+  processors: { name: string; role: string }[]; keep: string; rights: string[]; health: string; children: string;
 }

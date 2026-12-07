@@ -61,7 +61,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const online = useOnline();
   const { data: me, error, reload } = useApi<Me>("/me");
-  const bare = path.startsWith("/onboarding") || path.startsWith("/signin");
+  const bare = path.startsWith("/onboarding") || path.startsWith("/signin") || path.startsWith("/privacy");
   const needsSignIn = error?.status === 401;
 
   useEffect(() => {
@@ -71,13 +71,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onLost = () => { if (!isGuest() && !window.location.pathname.startsWith("/signin")) router.replace("/signin"); };
+    const onLost = () => { if (!isGuest() && !/^\/(signin|privacy)/.test(window.location.pathname)) router.replace("/signin"); };
     window.addEventListener("plantpath:unauthorized", onLost);
     return () => window.removeEventListener("plantpath:unauthorized", onLost);
   }, [router]);
 
   useEffect(() => {
-    if (needsSignIn && !path.startsWith("/signin")) router.replace("/signin");
+    if (needsSignIn && !path.startsWith("/signin") && !path.startsWith("/privacy")) router.replace("/signin");
     else if (me && !me.profile && !bare && path !== "/profile") router.replace("/onboarding");
   }, [me, needsSignIn, bare, path, router]);
 
