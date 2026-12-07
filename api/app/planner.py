@@ -12,7 +12,7 @@ SLOTS_4 = ["breakfast", "lunch", "snack", "dinner"]
 PLANT_PRIORITY = ["dinner", "lunch", "breakfast", "snack"]
 QUICK_MAX_MIN = 30
 PORTION_STEP = 0.25
-MAX_PORTION = 2.0
+MAX_PORTION = 2.5
 
 
 def day_portion(chosen: list[dict], targets: dict | None, share: float) -> float:

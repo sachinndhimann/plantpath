@@ -434,10 +434,14 @@ def test_plan_portions_meet_protein_target(client):
             "weightKg": 80, "heightCm": 178}
     assert client.put("/me/profile", json=prof, headers=h).status_code == 200
     targets = client.get("/me/targets", headers=h).json()
+    # Different start dates pick different recipes; every one must reach the estimate.
+    for offset in range(0, 90, 6):
+        start = (date.today() + timedelta(days=offset)).isoformat()
+        plan = client.post("/plan/generate", json={"start": start}, headers=h).json()
+        for d in plan["days"]:
+            assert d["planned"]["protein"] >= targets["protein"]["value"], d
+            assert d["planned"]["energy"] <= targets["energy"]["value"] * 1.15, d
     plan = client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).json()
-    for d in plan["days"]:
-        assert d["planned"]["protein"] >= targets["protein"]["value"], d
-        assert d["planned"]["energy"] <= targets["energy"]["value"] * 1.15, d
     m = plan["meals"][0]
     assert m["planPortion"] > 1 and m["servings"] >= m["planPortion"]
     today = client.get(f"/today?date={date.today().isoformat()}", headers=h).json()
