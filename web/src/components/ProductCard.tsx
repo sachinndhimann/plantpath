@@ -77,8 +77,8 @@ export default function ProductCard({ p, compared = false, onCompare }: { p: Pro
           <div><span className="tiny muted">Protein</span><b className="small">Not on listing</b><span className="tiny muted">Check the pack</span></div>
         )}
       </div>
-      <div className="row" style={{ gap: 6 }}>
-        <a className="btn sm" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"} style={{ flex: 1 }}>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <a className="btn sm buy" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"} style={{ flex: "1 1 150px", minWidth: 0 }}>
           Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={15} />
         </a>
         {onCompare && (
