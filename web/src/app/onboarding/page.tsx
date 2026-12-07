@@ -30,12 +30,12 @@ const GOALS = [
 const CUISINES = ["North Indian", "Punjabi", "South Indian", "Kerala", "Maharashtrian", "Hyderabadi", "Rajasthani", "Pan-Indian", "Street food", "Modern Indian"];
 const ALLERGIES = [["peanut", "Peanuts"], ["soy", "Soy"], ["gluten", "Gluten"], ["tree-nut", "Tree nuts"], ["sesame", "Sesame"], ["mustard", "Mustard"]] as const;
 
-type Form = Omit<Profile, "heightCm" | "weightKg" | "dislikes"> & { heightCm: string; weightKg: string; dislikes: string; consent: boolean };
+type Form = Omit<Profile, "heightCm" | "weightKg" | "dislikes"> & { heightCm: string; weightKg: string; dislikes: string; consent: boolean; adult: boolean };
 
 const DEFAULT: Form = {
   name: "", diet: "vegetarian", pace: "gradual", goals: ["nutrition"], ageRange: "30-44", refGroup: "woman",
   heightCm: "", weightKg: "", activity: "moderate", mealsPerDay: 3, cookTime: "normal", weeklyBudget: 1200,
-  household: 2, cuisines: ["North Indian", "South Indian"], dislikes: "", allergies: [], iodizedSalt: "unsure", consent: false,
+  household: 2, cuisines: ["North Indian", "South Indian"], dislikes: "", allergies: [], iodizedSalt: "unsure", consent: false, adult: false,
 };
 
 export default function Onboarding() {
@@ -45,7 +45,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [f, setF] = useState<Form>(() => existing ? {
     ...DEFAULT, ...existing, heightCm: existing.heightCm ? String(existing.heightCm) : "", weightKg: existing.weightKg ? String(existing.weightKg) : "",
-    dislikes: existing.dislikes.join(", "), consent: true,
+    dislikes: existing.dislikes.join(", "), consent: true, adult: true,
   } : DEFAULT);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -159,8 +159,12 @@ export default function Onboarding() {
             PlantPath gives educational nutrition estimates, not medical advice. If you are pregnant or breastfeeding, planning for a child, managing a health condition or an eating disorder, or taking medicines, please plan with a doctor or registered dietitian.
           </Callout>
           <label className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <input type="checkbox" checked={f.adult} onChange={(e) => set("adult", e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--leaf)", flex: "none" }} />
+            <span className="small">I am 18 or older. PlantPath is for adults.</span>
+          </label>
+          <label className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
             <input type="checkbox" checked={f.consent} onChange={(e) => set("consent", e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--leaf)", flex: "none" }} />
-            <span className="small">I agree that PlantPath stores this profile to personalise my plan. I can export or delete it any time from Profile &amp; data.</span>
+            <span className="small">I agree that PlantPath stores my profile, meal and weight logs, supplements and city to personalise my plan, as described in the <a href="/privacy" target="_blank" rel="noreferrer">privacy notice</a>. Some of this is health-related. I can export my data, delete it, or withdraw this consent any time from Profile.</span>
           </label>
           {err && <Callout kind="danger">{err}</Callout>}
         </section>
@@ -169,7 +173,7 @@ export default function Onboarding() {
       <div className="onb-foot"><div>
         {step > 0 ? <button className="btn secondary" onClick={() => setStep(step - 1)}>Back</button> : existing ? <button className="btn secondary" onClick={() => router.push("/profile")}>Cancel</button> : <span />}
         {!last && <button className="btn" onClick={() => setStep(step + 1)} disabled={step === 2 && f.goals.length === 0}>Continue</button>}
-        {last && <button className="btn mustard" onClick={finish} disabled={!f.consent || busy}>{busy ? "Building your plan…" : existing ? "Save and refresh my plan" : "Create my 7-day plan"}</button>}
+        {last && <button className="btn mustard" onClick={finish} disabled={!f.consent || !f.adult || busy}>{busy ? "Building your plan…" : existing ? "Save and refresh my plan" : "Create my 7-day plan"}</button>}
       </div></div>
     </div>
   );

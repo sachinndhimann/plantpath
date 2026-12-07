@@ -19,7 +19,7 @@ PROFILE = {
     "name": "Asha", "diet": "vegetarian", "pace": "full", "goals": ["muscle"], "ageRange": "30-44",
     "refGroup": "woman", "activity": "moderate", "mealsPerDay": 3, "cookTime": "normal",
     "weeklyBudget": 1500, "household": 2, "cuisines": ["Punjabi"], "dislikes": [], "allergies": [],
-    "iodizedSalt": "yes", "consent": True,
+    "iodizedSalt": "yes", "consent": True, "adult": True,
 }
 
 
@@ -544,3 +544,31 @@ def test_billing_health_names_the_problem_without_leaking_values(client, monkeyp
     assert r["checkoutEnabled"] is True and r["plans"]["monthly"] == {"ok": False, "error": "The id provided does not exist"}
     assert any("test mode" in h for h in r["hints"])
     assert "billing" not in client.get("/health").json()  # plain health stays cheap
+
+
+# ------------------------------------------------------------ privacy and consent
+
+def test_privacy_notice_and_consent_record(client):
+    notice = client.get("/privacy").json()
+    assert notice["minAge"] == 18 and notice["version"] and notice["rights"]
+    h = hdr()
+    assert client.put("/me/profile", json={**PROFILE, "adult": False}, headers=h).status_code == 400
+    assert client.put("/me/profile", json={**PROFILE, "consent": False}, headers=h).status_code == 400
+    saved = client.put("/me/profile", json=PROFILE, headers=h).json()["profile"]
+    assert saved["consentVersion"] == notice["version"] and saved["consentAt"] and saved["adultConfirmed"] is True
+    me = client.get("/me", headers=h).json()
+    assert me["privacy"]["acceptedVersion"] == notice["version"]
+    # Saving again keeps the original consent date.
+    again = client.put("/me/profile", json={**PROFILE, "name": "Asha K"}, headers=h).json()["profile"]
+    assert again["consentAt"] == saved["consentAt"]
+
+
+def test_withdraw_consent_erases_data(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    client.post("/weights", json={"date": date.today().isoformat(), "kg": 60}, headers=h)
+    out = client.post("/me/consent/withdraw", headers=h).json()
+    assert out == {"withdrawn": True, "deleted": True}
+    me = client.get("/me", headers=h).json()
+    assert me["profile"] is None
+    assert client.get("/me/export", headers=h).json()["weight"] == []
