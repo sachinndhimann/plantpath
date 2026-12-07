@@ -33,7 +33,7 @@ body {
   background-image: radial-gradient(1200px 500px at 85% -10%, rgb(217 155 40 / 7%), transparent 60%), radial-gradient(900px 500px at -10% 0%, rgb(82 118 91 / 7%), transparent 60%);
   background-attachment: fixed;
   color: var(--charcoal);
-  font-family: var(--font-roboto), Roboto, system-ui, sans-serif;
+  font-family: var(--font-roboto), var(--font-deva), var(--font-guru), Roboto, system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   overflow-x: clip;
@@ -289,7 +289,7 @@ textarea.input { min-height: 110px; resize: vertical; }
 .daycol .stepper { width: 100%; justify-content: space-between; }
 .daycol .stepper output { min-width: 0; }
 .daycol .stepper output span { display: none; }
-.daycol .stepper output::before { content: "Cook "; font-weight: 400; font-size: 13px; color: var(--ink-2); }
+.daycol .stepper output::before { content: attr(data-cook) " "; font-weight: 400; font-size: 13px; color: var(--ink-2); }
 
 /* ---------- dashboard (Home) ---------- */
 .dash-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 8px 0 22px; }

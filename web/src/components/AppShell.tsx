@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import Icon from "./Icon";
 import { ToastProvider, LoadingBlock, ErrorState } from "./ui";
 import { isGuest, useApi } from "@/lib/api";
+import { useLang, useT } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
 
 const TABS = [
@@ -46,10 +47,11 @@ function useOnline() {
 }
 
 function Avatar({ me }: { me: Me | undefined }) {
+  const tr = useT();
   const name = me?.account?.name || me?.profile?.name || "";
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return (
-    <Link href="/profile" className="avatar" aria-label="Profile and data" title="Profile and data">
+    <Link href="/profile" className="avatar" aria-label={tr("Profile and data")} title={tr("Profile and data")}>
       {me?.account?.picture
         ? <img src={me.account.picture} alt="" referrerPolicy="no-referrer" />
         : initials || <Icon name="user" size={20} />}
@@ -61,6 +63,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const online = useOnline();
+  const tr = useT();
+  const [lang] = useLang();
+  useEffect(() => { document.documentElement.lang = lang === "en" ? "en-IN" : lang; }, [lang]);
   const { data: me, error, reload } = useApi<Me>("/me");
   const bare = path.startsWith("/onboarding") || path.startsWith("/signin") || path.startsWith("/privacy");
   const needsSignIn = error?.status === 401;
@@ -82,7 +87,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     else if (me && !me.profile && !bare && path !== "/profile") router.replace("/onboarding");
   }, [me, needsSignIn, bare, path, router]);
 
-  const offline = !online && <div className="offline" role="status"><Icon name="wifi" size={16} /> You&apos;re offline. Showing what was last loaded; logging needs a connection.</div>;
+  const offline = !online && <div className="offline" role="status"><Icon name="wifi" size={16} /> {tr("You’re offline. Showing what was last loaded; logging needs a connection.")}</div>;
 
   let content: ReactNode = children;
   if (bare) content = children;
@@ -97,23 +102,23 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="shell">
             <nav className="side" aria-label="Main">
               <Link href="/" className="brand"><img src="/icon.svg" alt="" /> PlantPath</Link>
-              <span className="group">Your day</span>
+              <span className="group">{tr("Your day")}</span>
               {TABS.map((t) => (
-                <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {t.label}</Link>
+                <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {tr(t.label)}</Link>
               ))}
               <div className="sep" />
-              <span className="group">Tools</span>
+              <span className="group">{tr("Tools")}</span>
               {MORE.map((t) => (
-                <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {t.label}</Link>
+                <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {tr(t.label)}</Link>
               ))}
-              <p className="foot tiny muted">Educational nutrition information, not medical advice.</p>
+              <p className="foot tiny muted">{tr("Educational nutrition information, not medical advice.")}</p>
             </nav>
             <div>
               <header className="topbar">
                 <Link href="/" className="brand"><img src="/icon.svg" alt="" /> PlantPath</Link>
                 <div className="row" style={{ gap: 8 }}>
-                  <Link href="/grocery" className="iconbtn" aria-label="Grocery list"><Icon name="cart" size={20} /></Link>
-                  <Link href="/nutrients" className="iconbtn" aria-label="Nutrient guide"><Icon name="shield" size={20} /></Link>
+                  <Link href="/grocery" className="iconbtn" aria-label={tr("Grocery list")}><Icon name="cart" size={20} /></Link>
+                  <Link href="/nutrients" className="iconbtn" aria-label={tr("Nutrient guide")}><Icon name="shield" size={20} /></Link>
                   <Avatar me={me} />
                 </div>
               </header>
@@ -124,11 +129,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
                   router.push(q ? `/recipes?q=${encodeURIComponent(q)}` : "/recipes");
                 }}>
                   <Icon name="search" size={18} />
-                  <input name="q" type="search" placeholder="Search recipes, dal, tofu, ragi…" aria-label="Search recipes" />
+                  <input name="q" type="search" placeholder={tr("Search recipes, dal, tofu, ragi…")} aria-label={tr("Search recipes")} />
                 </form>}
                 <span className="spacer" />
-                <Link href="/grocery" className="iconbtn" aria-label="Grocery list" title="Grocery list"><Icon name="cart" size={20} /></Link>
-                <Link href="/nutrients" className="iconbtn" aria-label="Nutrient guide" title="Nutrient guide"><Icon name="shield" size={20} /></Link>
+                <Link href="/grocery" className="iconbtn" aria-label={tr("Grocery list")} title={tr("Grocery list")}><Icon name="cart" size={20} /></Link>
+                <Link href="/nutrients" className="iconbtn" aria-label={tr("Nutrient guide")} title={tr("Nutrient guide")}><Icon name="shield" size={20} /></Link>
                 <Avatar me={me} />
               </header>
               {offline}
@@ -137,7 +142,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <nav className="tabbar" aria-label="Main">
               {TABS.map((t) => (
                 <Link key={t.href} href={t.href} className="tab" aria-current={isActive(path, t.href) ? "page" : undefined}>
-                  <Icon name={t.icon} /> {t.short ?? t.label}
+                  <Icon name={t.icon} /> {tr(t.short ?? t.label)}
                 </Link>
               ))}
             </nav>

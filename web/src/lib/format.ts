@@ -16,8 +16,8 @@ export function addDays(iso: string, n: number): string {
   return localISO(d);
 }
 
-export function dayLabel(iso: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }) {
-  return parseLocal(iso).toLocaleDateString("en-IN", opts);
+export function dayLabel(iso: string, opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" }, locale = "en-IN") {
+  return parseLocal(iso).toLocaleDateString(locale, opts);
 }
 
 export function qty(amount: number, unit: "g" | "ml" | string): string {
@@ -41,9 +41,9 @@ export function fmtNum(v: number | undefined, digits = 0): string {
 export const SLOT_LABEL: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", snack: "Snack", dinner: "Dinner" };
 
 /** 1 → "1 serving", 1.5 → "1½ servings", 0.75 → "¾ serving". */
-export function servingsLabel(n: number): string {
+export function servingsLabel(n: number, tr: (s: string) => string = (s) => s): string {
   const whole = Math.floor(n), frac = Math.round((n - whole) * 4) / 4;
   const f = frac === 0.25 ? "¼" : frac === 0.5 ? "½" : frac === 0.75 ? "¾" : "";
   const txt = whole === 0 && f ? f : `${whole}${f}`;
-  return `${txt} ${n > 1 ? "servings" : "serving"}`;
+  return `${txt} ${tr(n > 1 ? "servings" : "serving")}`;
 }

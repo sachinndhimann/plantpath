@@ -6,6 +6,7 @@ import Icon from "@/components/Icon";
 import { MealCard } from "@/components/MealCard";
 import { Callout, Empty, ErrorState, LoadingBlock, ServingStepper, Sheet, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
+import { LOCALE, useLang, useT } from "@/lib/i18n";
 import { dayLabel, fmtNum, localISO, rupees } from "@/lib/format";
 import type { Meal, Nutrients } from "@/lib/types";
 
@@ -22,6 +23,9 @@ export default function PlanPage() {
 function PlanInner() {
   const isNew = useSearchParams().get("new") === "1";
   const toast = useToast();
+  const tr = useT();
+  const [lang] = useLang();
+  const loc = LOCALE[lang];
   const { data, error, loading, reload } = useApi<Plan>("/plan");
   const { data: targets } = useApi<T>("/me/targets");
   const today = localISO();
@@ -37,7 +41,7 @@ function PlanInner() {
     setBusy(true);
     try {
       await api("/plan/generate", { method: "POST", body: { start: today, keepLogged: true } });
-      toast("New week planned. Logged meals were kept.");
+      toast(tr("New week planned. Logged meals were kept."));
       setConfirm(false);
       setSel(today);
       await reload();
@@ -55,8 +59,8 @@ function PlanInner() {
 
   if (!data.start || data.meals.length === 0) {
     return (
-      <Empty icon="plan" title="No plan yet" action={<button className="btn" onClick={regenerate} disabled={busy}>Plan my week</button>}>
-        We&apos;ll build seven days around your pace, goals, allergies and budget.
+      <Empty icon="plan" title={tr("No plan yet")} action={<button className="btn" onClick={regenerate} disabled={busy}>{tr("Plan my week")}</button>}>
+        {tr("We’ll build seven days around your pace, goals, allergies and budget.")}
       </Empty>
     );
   }
@@ -71,41 +75,41 @@ function PlanInner() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Your week</h1>
-          <p className="muted">{dayLabel(days[0], { day: "numeric", month: "short" })} to {dayLabel(days[days.length - 1], { day: "numeric", month: "short" })} · cooking for {data.household}</p>
-          {data.meals.some((m) => (m.planPortion ?? 1) > 1) && <p className="small muted">Your portions are sized so each day&apos;s plan reaches your protein and energy estimates.{data.household > 1 ? " Cook amounts add one serving for everyone else." : ""}</p>}
+          <h1>{tr("Your week")}</h1>
+          <p className="muted">{dayLabel(days[0], { day: "numeric", month: "short" }, loc)} {tr("to")} {dayLabel(days[days.length - 1], { day: "numeric", month: "short" }, loc)} · {tr("cooking for {n}", { n: String(data.household) })}</p>
+          {data.meals.some((m) => (m.planPortion ?? 1) > 1) && <p className="small muted">{tr("Your portions are sized so each day’s plan reaches your protein and energy estimates.")}{data.household > 1 ? ` ${tr("Cook amounts add one serving for everyone else.")}` : ""}</p>}
         </div>
         <div className="row">
-          <Link href="/grocery" className="btn secondary sm"><Icon name="cart" size={18} /> Grocery list</Link>
-          <button className="btn secondary sm" onClick={() => setConfirm(true)}><Icon name="refresh" size={18} /> New plan</button>
-          {!data.acceptedAt && <button className="btn sm mustard" onClick={accept}><Icon name="check" size={18} /> Accept plan</button>}
+          <Link href="/grocery" className="btn secondary sm"><Icon name="cart" size={18} /> {tr("Grocery list")}</Link>
+          <button className="btn secondary sm" onClick={() => setConfirm(true)}><Icon name="refresh" size={18} /> {tr("New plan")}</button>
+          {!data.acceptedAt && <button className="btn sm mustard" onClick={accept}><Icon name="check" size={18} /> {tr("Accept plan")}</button>}
         </div>
       </div>
 
       {isNew && !data.acceptedAt && (
         <div className="section" style={{ marginTop: 0, marginBottom: 18 }}>
-          <Callout kind="safety" title="Your starter plan is ready">
-            Have a look, swap anything you don&apos;t fancy, then accept it to lock in your grocery list. Nutrition and cost are estimates from our ingredient database.
+          <Callout kind="safety" title={tr("Your starter plan is ready")}>
+            {tr("Have a look, swap anything you don’t fancy, then accept it to lock in your grocery list. Nutrition and cost are estimates from our ingredient database.")}
           </Callout>
         </div>
       )}
 
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginBottom: 18 }}>
-        <div className="card flat"><span className="small muted">Estimated cost</span><b className="num" style={{ display: "block", fontSize: 22 }}>{rupees(data.weekCost)}</b>
-          <span className={`tiny ${overBudget ? "" : "muted"}`}>{data.weeklyBudget ? (overBudget ? `Above your ${rupees(data.weeklyBudget)} budget` : `Within your ${rupees(data.weeklyBudget)} budget`) : "No budget set"}</span></div>
-        <div className="card flat"><span className="small muted">Avg energy / day</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("energy"))} kcal</b>
-          <span className="tiny muted">{plantCount < data.meals.length ? "Planned recipes only, not your own meals" : `From planned meals${targets ? ` · estimate ${targets.energy.value}` : ""}`}</span></div>
-        <div className="card flat"><span className="small muted">Avg protein / day</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("protein"))} g</b>
-          <span className="tiny muted">{plantCount < data.meals.length ? "Planned recipes only" : targets ? `Estimate ${targets.protein.value} g` : ""}</span></div>
-        <div className="card flat"><span className="small muted">Plant-based meals</span><b className="num" style={{ display: "block", fontSize: 22 }}>{plantCount} of {data.meals.length}</b>
-          <span className="tiny muted">At your chosen pace</span></div>
+        <div className="card flat"><span className="small muted">{tr("Estimated cost")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{rupees(data.weekCost)}</b>
+          <span className={`tiny ${overBudget ? "" : "muted"}`}>{data.weeklyBudget ? (overBudget ? tr("Above your {n} budget", { n: rupees(data.weeklyBudget) }) : tr("Within your {n} budget", { n: rupees(data.weeklyBudget) })) : tr("No budget set")}</span></div>
+        <div className="card flat"><span className="small muted">{tr("Avg energy / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("energy"))} {tr("kcal")}</b>
+          <span className="tiny muted">{plantCount < data.meals.length ? tr("Planned recipes only, not your own meals") : `${tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.energy.value}` : ""}`}</span></div>
+        <div className="card flat"><span className="small muted">{tr("Avg protein / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("protein"))} g</b>
+          <span className="tiny muted">{plantCount < data.meals.length ? tr("Planned recipes only") : targets ? `${tr("Estimate")} ${targets.protein.value} g` : ""}</span></div>
+        <div className="card flat"><span className="small muted">{tr("Plant-based meals")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{tr("{a} of {b}", { a: String(plantCount), b: String(data.meals.length) })}</b>
+          <span className="tiny muted">{tr("At your chosen pace")}</span></div>
       </div>
-      {overBudget && <div style={{ marginBottom: 16 }}><Callout kind="warn">This week is a little over budget. Swapping in dal, chana or poha meals usually brings the cost down.</Callout></div>}
+      {overBudget && <div style={{ marginBottom: 16 }}><Callout kind="warn">{tr("This week is a little over budget. Swapping in dal, chana or poha meals usually brings the cost down.")}</Callout></div>}
 
-      <div className="chips daychips" role="tablist" aria-label="Choose a day" style={{ marginBottom: 12 }}>
+      <div className="chips daychips" role="tablist" aria-label={tr("Choose a day")} style={{ marginBottom: 12 }}>
         {days.map((d) => (
           <button key={d} role="tab" aria-selected={d === selDay} className="chip" aria-pressed={d === selDay} onClick={() => setSel(d)}>
-            {d === today ? "Today" : dayLabel(d, { weekday: "short", day: "numeric" })}
+            {d === today ? tr("Today") : dayLabel(d, { weekday: "short", day: "numeric" }, loc)}
           </button>
         ))}
       </div>
@@ -114,8 +118,8 @@ function PlanInner() {
         {data.days.map((d) => {
           const meals = data.meals.filter((m) => m.date === d.date);
           return (
-            <section key={d.date} className={`daycol ${d.date === selDay ? "sel" : ""} ${d.date === today ? "today" : ""}`} aria-label={dayLabel(d.date, { weekday: "long", day: "numeric", month: "long" })}>
-              <div className="dayhead"><h3>{d.date === today ? "Today" : dayLabel(d.date, { weekday: "long", day: "numeric", month: "short" })}</h3><span className="muted num small">{fmtNum(d.planned.energy)} kcal · {fmtNum(d.planned.protein)} g protein · {rupees(d.cost)}</span></div>
+            <section key={d.date} className={`daycol ${d.date === selDay ? "sel" : ""} ${d.date === today ? "today" : ""}`} aria-label={dayLabel(d.date, { weekday: "long", day: "numeric", month: "long" }, loc)}>
+              <div className="dayhead"><h3>{d.date === today ? tr("Today") : dayLabel(d.date, { weekday: "long", day: "numeric", month: "short" }, loc)}</h3><span className="muted num small">{fmtNum(d.planned.energy)} {tr("kcal")} · {fmtNum(d.planned.protein)} {tr("g protein")} · {rupees(d.cost)}</span></div>
               <div className="daymeals">
               {meals.map((m) => (
                 <MealCard key={m.id} meal={m} compact onChanged={reload} future={m.date > today}>
@@ -131,10 +135,10 @@ function PlanInner() {
       </div>
 
       {confirm && (
-        <Sheet title="Plan a new week?" onClose={() => setConfirm(false)}>
+        <Sheet title={tr("Plan a new week?")} onClose={() => setConfirm(false)}>
           <div className="stack">
-            <p>We&apos;ll plan seven days from today. Meals you&apos;ve already logged stay as they are; other swaps will be replaced.</p>
-            <div className="row"><button className="btn" onClick={regenerate} disabled={busy}>{busy ? "Planning…" : "Plan a new week"}</button><button className="btn secondary" onClick={() => setConfirm(false)}>Keep this plan</button></div>
+            <p>{tr("We’ll plan seven days from today. Meals you’ve already logged stay as they are; other swaps will be replaced.")}</p>
+            <div className="row"><button className="btn" onClick={regenerate} disabled={busy}>{busy ? tr("Planning…") : tr("Plan a new week")}</button><button className="btn secondary" onClick={() => setConfirm(false)}>{tr("Keep this plan")}</button></div>
           </div>
         </Sheet>
       )}
