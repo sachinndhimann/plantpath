@@ -83,8 +83,39 @@ CI runs both on every pull request.
 - The browser calls `/api/*` on the same domain, so no service binding or CORS is needed and the session cookie
   is first-party.
 
-Environment variables for the project: `GOOGLE_CLIENT_ID`, `SESSION_SECRET` (required), and `DATABASE_URL`
-(Postgres, e.g. Neon from the Vercel Marketplace). Without `DATABASE_URL` the API falls back to SQLite in `/tmp`,
-which is wiped between invocations, so only use that for a throwaway preview.
+### Environment variables
+
+Set these in **Vercel → Project → Settings → Environment Variables**. Tick both **Production** and **Preview**
+unless noted. Vercel only applies variables to new deployments, so **redeploy** after adding or changing any of them
+(Deployments → ⋯ → Redeploy).
+
+#### Required
+
+| Variable | Used by | What to set | Notes |
+| --- | --- | --- | --- |
+| `SESSION_SECRET` | api | 32+ random characters, e.g. `openssl rand -hex 32` | Signs the sign-in session cookie. **The API refuses to start on Vercel without it.** Use a different value for Production and Preview. Changing it signs everyone out. |
+| `GOOGLE_CLIENT_ID` | api | OAuth 2.0 **Web application** client ID, ending in `.apps.googleusercontent.com` | Without it the sign-in page shows "Google sign-in isn't set up" and only guest mode works. Add every domain you use (your production domain, any specific preview URL you test sign-in on, and `http://localhost:3000`; Google doesn't accept wildcards) as an *Authorised JavaScript origin* on the client. See [Google Cloud setup](#google-cloud-setup). |
+| `DATABASE_URL` | api | Postgres connection string, e.g. from Neon (Vercel Marketplace → Storage) | `postgres://…` and `postgresql://…` both work. If you connect Neon through the Marketplace it sets `POSTGRES_URL`, which the API also reads, so you can skip `DATABASE_URL`. **Without either, the API uses a temporary SQLite file that is wiped between requests: data will disappear.** Tables are created automatically on first request. |
+
+#### Optional
+
+| Variable | Used by | Default | When to change it |
+| --- | --- | --- | --- |
+| `ALLOW_GUEST` | api | `true` | Set `false` to require Google sign-in. The "Try it without an account" option disappears. |
+| `SESSION_DAYS` | api | `30` | How long someone stays signed in. |
+| `COOKIE_SECURE` | api | `true` on Vercel, `false` locally | Leave as is. Only for unusual HTTP-only setups. |
+| `CORS_ORIGINS` | api | `http://localhost:3000` | Not needed on Vercel (same domain). Only if another site must call the API directly; comma-separated origins. |
+| `API_URL` | web | `http://localhost:8000` | Local development only: where Next.js proxies `/api/*`. Ignored on Vercel, where `vercel.json` routes `/api/*`. |
+
+Vercel sets `VERCEL`, `VERCEL_ENV` and friends itself; don't add them.
+
+### After the first deployment
+
+1. Add the three required variables above, then redeploy.
+2. Open `https://<your-domain>/api/health`. It should return `{"ok":true}`.
+3. Open the site, choose **Continue with Google**, and finish onboarding.
+4. Reload the page and check you're still signed in with your plan intact (proves `SESSION_SECRET` and the database work).
+5. If sign-in shows an origin error from Google, add that exact domain to the client's *Authorised JavaScript origins*
+   (changes can take a few minutes).
 
 Run everything the way Vercel does with `vercel dev --local`, or use `./scripts/dev.sh`.
