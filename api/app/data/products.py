@@ -13,7 +13,8 @@ Every entry was read from the seller's own listing on CHECKED_AT. Rules:
 * Images are the seller's own product photos, hotlinked from the listing.
   Replace with licensed copies before any marketing use.
 * ``where`` lists only channels where we saw the product listed.
-* Nothing here is sponsored or an affiliate link.
+* Nothing here is sponsored. Affiliate tracking is added at runtime only when
+  configured (see app/affiliate.py), and every such link is labelled.
 """
 
 CHECKED_AT = "2026-12-07"

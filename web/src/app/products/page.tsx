@@ -8,7 +8,7 @@ import { useApi } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-type Res = { products: Product[]; categories: string[]; checkedAt: string };
+type Res = { products: Product[]; categories: string[]; checkedAt: string; affiliateLinks: boolean };
 const SORTS = [["featured", "Featured"], ["protein-value", "Protein per ₹"], ["protein", "Protein per serving"], ["price", "Lowest price"]] as const;
 const CMP_KEY = "plantpath.compare";
 
@@ -37,7 +37,7 @@ export default function Products() {
       </div>
       <div style={{ marginBottom: 16 }}>
         <Callout kind="info" title={`Real products, prices checked ${data ? dayLabel(data.checkedAt, { day: "numeric", month: "short", year: "numeric" }) : ""}`}>
-          Prices and stock change, so the button takes you to the seller. Nutrition is shown only where the seller lists it; always read the pack, especially for allergens. Nothing here is sponsored, and store availability varies by city.
+          Prices and stock change, so the button takes you to the seller. Nutrition is shown only where the seller lists it; always read the pack, especially for allergens. {data?.affiliateLinks ? "Some buy links are affiliate links, so PlantPath may earn a commission at no extra cost to you. That never changes what we show or how products are sorted." : "Nothing here is sponsored."} Store availability varies by city.
         </Callout>
       </div>
       <div className="stack" style={{ gap: 12, marginBottom: 18 }}>
