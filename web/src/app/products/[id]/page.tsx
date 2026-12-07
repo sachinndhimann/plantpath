@@ -65,7 +65,7 @@ export default function ProductPage() {
           )}
           <section className="card stack-sm">
             <h2>Ingredients</h2>
-            <p>{p.ingredients}</p>
+            <p>{p.ingredients ?? "Not on the listing. Read the pack."}</p>
             <p className="small"><b>Allergen statement:</b> {p.allergens}</p>
           </section>
           {p.recipes && p.recipes.length > 0 && (
