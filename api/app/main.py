@@ -1111,6 +1111,11 @@ def grocery(u: db.User = Depends(current_user), s: Session = Depends(db.get_sess
     return _grocery(s, u)
 
 
+def _pc(it: dict) -> str | None:
+    p = it.get("pieces")
+    return f"about {p['count']} {p['label']}" if p else None
+
+
 def _fmt(amount: float, unit: str) -> str:
     if unit == "g":
         return f"{amount / 1000:.2g} kg".replace(".0 ", " ") if amount >= 1000 else f"{round(amount)} g"
@@ -1125,7 +1130,7 @@ def grocery_text(u: db.User = Depends(current_user), s: Session = Depends(db.get
         need = [it for it in grp["items"] if it["state"] in ("need", "optional")]
         if need:
             lines.append(grp["category"])
-            lines += [f"- {it['name']}: {_fmt(it['amount'], it['unit'])}" + (" (optional)" if it["state"] == "optional" else "") for it in need]
+            lines += [f"- {it['name']}: {_pc(it) or _fmt(it['amount'], it['unit'])}" + (" (optional)" if it["state"] == "optional" else "") for it in need]
             lines.append("")
     if g["custom"]:
         lines.append("Other")

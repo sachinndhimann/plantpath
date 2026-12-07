@@ -6,6 +6,18 @@ from .nutrition import compute_recipe
 CATEGORY_ORDER = ["Vegetables & herbs", "Fruit", "Pulses & legumes", "Plant protein", "Grains & flours",
                   "Dairy alternatives", "Nuts & seeds", "Oils & spices", "Other"]
 
+# Things people buy by the piece. grams per piece (edible part), singular, plural.
+PIECES = {"banana": (120, "banana", "bananas")}
+
+
+def pieces_for(ingredient_id: str, grams: float) -> dict | None:
+    """Whole items to buy (rounded up) for a gram amount, or None if sold by weight."""
+    spec = PIECES.get(ingredient_id)
+    if not spec or grams <= 0:
+        return None
+    n = max(1, -(-round(grams) // spec[0]))
+    return {"count": n, "label": spec[1] if n == 1 else spec[2]}
+
 
 def build_grocery(meals: list[dict], recipes_by_id: dict, subs_by_recipe: dict, pantry: dict[str, str]) -> dict:
     items: dict[str, dict] = {}
@@ -31,6 +43,7 @@ def build_grocery(meals: list[dict], recipes_by_id: dict, subs_by_recipe: dict, 
         it["state"] = pantry.get(it["ingredientId"], default)
         it["amount"] = round(it["amount"])
         it["cost"] = round(it["cost"])
+        it["pieces"] = pieces_for(it["ingredientId"], it["amount"]) if it["unit"] == "g" else None
         if it["state"] == "need":
             total_need += it["cost"]
         groups.setdefault(it["category"], []).append(it)

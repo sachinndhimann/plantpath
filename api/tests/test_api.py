@@ -837,3 +837,23 @@ def test_plan_start_date_must_be_reasonable_and_products_with_photos_come_first(
     items = client.get("/products", headers=h).json()["products"]
     flags = [bool(p["imageUrl"]) for p in items]
     assert flags == sorted(flags, reverse=True)  # all with photos, then all without
+def test_day_portion_keeps_protein_near_estimate():
+    from app.planner import day_portion
+
+    t = {"protein": {"value": 90}, "energy": {"value": 2900}}
+    # Protein-dense meals (60 g, 800 kcal/day): energy wants 3.6 servings, but protein caps it near the estimate.
+    dense = [{"perServing": {"protein": 20, "energy": 270}}] * 3
+    f = day_portion(dense, t, 1.0)
+    assert 90 <= f * 60 <= 90 * 1.15 + 15, f
+    # Light meals: protein floor still wins.
+    light = [{"perServing": {"protein": 16, "energy": 500}}] * 3
+    assert day_portion(light, t, 1.0) * 48 >= 90
+    # Very protein-rich meals shrink below one serving, but not below a real meal.
+    rich = [{"perServing": {"protein": 45, "energy": 500}}] * 3
+    assert 0.75 <= day_portion(rich, t, 1.0) < 1
+def test_bananas_are_counted_not_weighed():
+    from app.grocery import pieces_for
+
+    assert pieces_for("banana", 640) == {"count": 6, "label": "bananas"}
+    assert pieces_for("banana", 50) == {"count": 1, "label": "banana"}
+    assert pieces_for("onion", 300) is None
