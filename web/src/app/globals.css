@@ -208,8 +208,11 @@ textarea.input { min-height: 110px; resize: vertical; }
 .ntable td:last-child, .ntable th:last-child { text-align: right; }
 
 /* ---------- planner ---------- */
-.week { display: grid; gap: 12px; }
-@media (min-width: 1100px) { .week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; } .week .daycol .meal { grid-template-columns: minmax(0, 1fr); } .week .daycol .meal .art { width: 100%; height: 64px; } .week .daycol .meal .actions { grid-column: 1; } }
+.week { display: block; }
+.daycol { gap: 12px; }
+.daycol .daymeals { display: grid; gap: 12px; }
+@media (min-width: 700px) { .daycol .daymeals { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); align-items: start; } .daycol .daymeals .meal { grid-template-columns: minmax(0, 1fr); align-content: start; } .daycol .daymeals .meal .art { width: 100%; height: 96px; } .daycol .daymeals .meal .actions { grid-column: 1; } }
+.daycol .dayhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .daycol { display: grid; gap: 8px; align-content: start; }
 .daycol h3 { font-size: 14px; display: flex; justify-content: space-between; }
 .daycol.today h3 { color: var(--leaf-dark); }
@@ -280,8 +283,8 @@ textarea.input { min-height: 110px; resize: vertical; }
 .toast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 26px + env(safe-area-inset-bottom)); background: var(--charcoal); color: var(--cream); padding: 12px 18px; border-radius: 999px; font-size: 14px; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
 @media (min-width: 900px) { .toast { bottom: 24px; } }
 .review-banner { font-size: 13px; color: var(--mustard-ink); background: var(--mustard-soft); border-radius: 10px; padding: 6px 10px; }
-@media (max-width: 1099px) { .week .daycol:not(.sel) { display: none; } }
-@media (min-width: 1100px) { .daychips { display: none !important; } }
+.week .daycol:not(.sel) { display: none; }
+
 .tnum { font-variant-numeric: tabular-nums; }
 .daycol .stepper { width: 100%; justify-content: space-between; }
 .daycol .stepper output { min-width: 0; }

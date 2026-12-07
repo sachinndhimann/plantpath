@@ -115,7 +115,8 @@ function PlanInner() {
           const meals = data.meals.filter((m) => m.date === d.date);
           return (
             <section key={d.date} className={`daycol ${d.date === selDay ? "sel" : ""} ${d.date === today ? "today" : ""}`} aria-label={dayLabel(d.date, { weekday: "long", day: "numeric", month: "long" })}>
-              <h3><span>{d.date === today ? "Today" : dayLabel(d.date, { weekday: "short", day: "numeric" })}</span><span className="muted num tiny">{fmtNum(d.planned.protein)} g P · {rupees(d.cost)}</span></h3>
+              <div className="dayhead"><h3>{d.date === today ? "Today" : dayLabel(d.date, { weekday: "long", day: "numeric", month: "short" })}</h3><span className="muted num small">{fmtNum(d.planned.energy)} kcal · {fmtNum(d.planned.protein)} g protein · {rupees(d.cost)}</span></div>
+              <div className="daymeals">
               {meals.map((m) => (
                 <MealCard key={m.id} meal={m} compact onChanged={reload} future={m.date > today}>
                   {m.recipe && m.status === "planned" && (
@@ -123,6 +124,7 @@ function PlanInner() {
                   )}
                 </MealCard>
               ))}
+              </div>
             </section>
           );
         })}
