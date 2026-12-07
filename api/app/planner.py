@@ -13,6 +13,8 @@ PLANT_PRIORITY = ["dinner", "lunch", "breakfast", "snack"]
 QUICK_MAX_MIN = 30
 PORTION_STEP = 0.25
 MAX_PORTION = 2.5
+MIN_PORTION = 0.75   # smaller than this is not a meal
+PROTEIN_CEILING = 1.15   # plan up to 15% over the protein estimate, no more
 
 
 def day_portion(chosen: list[dict], targets: dict | None, share: float) -> float:
@@ -26,9 +28,23 @@ def day_portion(chosen: list[dict], targets: dict | None, share: float) -> float
     energy = sum(i["perServing"].get("energy", 0) for i in chosen)
     need_p = targets["protein"]["value"] * share
     need_e = targets["energy"]["value"] * share
-    by_protein = math.ceil(need_p / protein / PORTION_STEP) * PORTION_STEP if protein else 1.0
-    by_energy = round(need_e / energy / PORTION_STEP) * PORTION_STEP if energy else 1.0
-    return min(MAX_PORTION, max(1.0, by_protein, by_energy))
+    if not protein:
+        return 1.0
+    # Protein should land close to the estimate, not far above it: [floor, ceiling] in servings.
+    lo = need_p / protein
+    hi = PROTEIN_CEILING * need_p / protein
+    want = need_e / energy if energy else 1.0   # energy decides where inside that band
+    f = min(max(want, lo), hi)
+    # Round to a practical step without leaving the band, unless the band is narrower than a step.
+    down = math.floor(f / PORTION_STEP) * PORTION_STEP
+    up = math.ceil(f / PORTION_STEP) * PORTION_STEP
+    if up <= hi + 1e-9:
+        f = up if (up - f) <= (f - down) or down < lo - 1e-9 else down
+    elif down >= lo - 1e-9:
+        f = down
+    else:
+        f = math.ceil(lo / PORTION_STEP) * PORTION_STEP  # protein floor wins
+    return min(MAX_PORTION, max(MIN_PORTION, f))
 
 
 def slots_for(profile: dict) -> list[str]:
