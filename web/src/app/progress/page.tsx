@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/AppShell";
+import WeekRecap from "@/components/WeekRecap";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, ReviewNote, useToast } from "@/components/ui";
 import { api, isProRequired, useApi } from "@/lib/api";
@@ -52,6 +53,7 @@ export default function ProgressPage() {
 
   return (
     <div>
+      <div style={{ marginBottom: 18 }}><WeekRecap /></div>
       <div className="page-head">
         <div><h1>Progress</h1><p className="muted">The last {data.days} days, from what you logged. Planned meals don&apos;t count until you log them.</p></div>
         <div className="seg" role="group" aria-label="Time range">
