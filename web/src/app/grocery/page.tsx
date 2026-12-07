@@ -6,7 +6,7 @@ import { Callout, Empty, ErrorState, LoadingBlock, useToast } from "@/components
 import { api, useApi } from "@/lib/api";
 import { qty, rupees } from "@/lib/format";
 
-type Item = { ingredientId: string; name: string; unit: string; amount: number; category: string; recipes: string[]; cost: number; state: "have" | "need" | "purchased" | "optional" };
+type Item = { ingredientId: string; name: string; unit: string; amount: number; category: string; recipes: string[]; cost: number; pieces?: { count: number; label: string } | null; state: "have" | "need" | "purchased" | "optional" };
 type Grocery = { groups: { category: string; items: Item[] }[]; custom: { id: number; name: string; qty: string; done: boolean }[]; estimatedCostToBuy: number };
 
 const STATES = [["need", "Need to buy"], ["have", "Have at home"], ["purchased", "Purchased"], ["optional", "Optional"]] as const;
@@ -82,7 +82,7 @@ export default function GroceryPage() {
                       <div key={it.ingredientId} className={`gitem ${isDone ? "done" : ""}`}>
                         <input type="checkbox" checked={isDone} aria-label={`${it.name} bought`} onChange={(e) => setState(it, e.target.checked ? "purchased" : "need")} />
                         <span>
-                          <span className="name">{it.name}</span> <b className="num">{qty(it.amount, it.unit)}</b>
+                          <span className="name">{it.name}</span> <b className="num">{it.pieces ? `about ${it.pieces.count} ${it.pieces.label}` : qty(it.amount, it.unit)}</b>
                           <span className="tiny muted" style={{ display: "block" }}>For {it.recipes.slice(0, 3).join(", ")}{it.recipes.length > 3 ? ` +${it.recipes.length - 3} more` : ""}</span>
                         </span>
                         <select value={it.state} onChange={(e) => setState(it, e.target.value as Item["state"])} aria-label={`Status of ${it.name}`}>
