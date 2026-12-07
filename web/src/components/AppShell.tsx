@@ -42,6 +42,18 @@ function useOnline() {
   return online;
 }
 
+function Avatar({ me }: { me: Me | undefined }) {
+  const name = me?.account?.name || me?.profile?.name || "";
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+  return (
+    <Link href="/profile" className="avatar" aria-label="Profile and data" title="Profile and data">
+      {me?.account?.picture
+        ? <img src={me.account.picture} alt="" referrerPolicy="no-referrer" />
+        : initials || <Icon name="user" size={20} />}
+    </Link>
+  );
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -76,10 +88,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <div className="shell">
             <nav className="side" aria-label="Main">
               <Link href="/" className="brand"><img src="/icon.svg" alt="" /> PlantPath</Link>
+              <span className="group">Your day</span>
               {TABS.map((t) => (
                 <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {t.label}</Link>
               ))}
               <div className="sep" />
+              <span className="group">Tools</span>
               {MORE.map((t) => (
                 <Link key={t.href} href={t.href} className="nav" aria-current={isActive(path, t.href) ? "page" : undefined}><Icon name={t.icon} /> {t.label}</Link>
               ))}
@@ -89,10 +103,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <header className="topbar">
                 <Link href="/" className="brand"><img src="/icon.svg" alt="" /> PlantPath</Link>
                 <div className="row" style={{ gap: 8 }}>
-                  <Link href="/grocery" className="iconbtn" aria-label="Grocery list"><Icon name="cart" /></Link>
-                  <Link href="/nutrients" className="iconbtn" aria-label="Nutrient guide"><Icon name="shield" /></Link>
-                  <Link href="/profile" className="iconbtn" aria-label="Profile and data"><Icon name="user" /></Link>
+                  <Link href="/grocery" className="iconbtn" aria-label="Grocery list"><Icon name="cart" size={20} /></Link>
+                  <Link href="/nutrients" className="iconbtn" aria-label="Nutrient guide"><Icon name="shield" size={20} /></Link>
+                  <Avatar me={me} />
                 </div>
+              </header>
+              <header className="appbar">
+                {path.startsWith("/recipes") ? <span /> : <form className="appsearch" role="search" onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
+                  router.push(q ? `/recipes?q=${encodeURIComponent(q)}` : "/recipes");
+                }}>
+                  <Icon name="search" size={18} />
+                  <input name="q" type="search" placeholder="Search recipes, dal, tofu, ragi…" aria-label="Search recipes" />
+                </form>}
+                <span className="spacer" />
+                <Link href="/grocery" className="iconbtn" aria-label="Grocery list" title="Grocery list"><Icon name="cart" size={20} /></Link>
+                <Link href="/nutrients" className="iconbtn" aria-label="Nutrient guide" title="Nutrient guide"><Icon name="shield" size={20} /></Link>
+                <Avatar me={me} />
               </header>
               {offline}
               <main className="main" id="main">{content}</main>

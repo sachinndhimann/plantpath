@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useDeferredValue, useState } from "react";
+import { Suspense, useDeferredValue, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import DishArt from "@/components/DishArt";
 import Icon from "@/components/Icon";
 import { Empty, ErrorState, LoadingBlock } from "@/components/ui";
@@ -11,8 +12,18 @@ import type { RecipeCard } from "@/lib/types";
 const SLOTS = [["", "All"], ["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"]] as const;
 const TAGS = ["High protein", "Quick", "Budget", "Calcium", "Iron", "Omega-3", "One-pot", "No-cook"];
 
-export default function Recipes() {
-  const [q, setQ] = useState("");
+export default function RecipesPage() {
+  return <Suspense fallback={<LoadingBlock rows={3} />}><RecipesFromUrl /></Suspense>;
+}
+
+function RecipesFromUrl() {
+  const q = useSearchParams().get("q") ?? "";
+  // Re-mount when the header search sends a new query.
+  return <Recipes key={q} initialQ={q} />;
+}
+
+function Recipes({ initialQ }: { initialQ: string }) {
+  const [q, setQ] = useState(initialQ);
   const dq = useDeferredValue(q);
   const [slot, setSlot] = useState("");
   const [tag, setTag] = useState("");
