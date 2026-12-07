@@ -13,6 +13,9 @@ Every entry was read from the seller's own listing on CHECKED_AT. Rules:
 * Images are the seller's own product photos, hotlinked from the listing.
   Replace with licensed copies before any marketing use.
 * ``where`` lists only channels where we saw the product listed.
+* ``delivery`` describes the primary listing only. ``pan-india`` and ``cities`` are set
+  only where the seller's own page says so (``source``); the default is ``check``
+  (delivery depends on your pincode). See app/availability.py.
 * Nothing here is sponsored. Affiliate tracking is added at runtime only when
   configured (see app/affiliate.py), and every such link is labelled.
 """
@@ -30,7 +33,7 @@ def _img(code: str) -> str:
     return f"https://m.media-amazon.com/images/I/{code}._AC_UL320_.jpg"
 
 
-CATEGORIES = ["Plant milk", "Curd", "Cheese", "Tofu", "Tempeh", "Seitan", "Mock meat", "Protein foods", "Supplements"]
+CATEGORIES = ["Plant milk", "Curd", "Kits & cultures", "Cheese", "Tofu", "Tempeh", "Seitan", "Mock meat", "Protein foods", "Supplements"]
 
 PRODUCTS = [
     # ---------------------------------------------------------------- plant milk
@@ -88,6 +91,66 @@ PRODUCTS = [
         "where": [{"name": "Nature's Soul Shop", "url": "https://naturessoulshop.com/products/curd-peanut-curd-plant-based-vegan-no-added-preservatives-lactose-free-one-good-veganarke-500gm"},
                   {"name": "BigBasket", "url": "https://www.bigbasket.com/pd/40173122/goodmylk-peanut-curd-1-kg-tub/"}, {"name": "Blinkit"}],
         "hue": "#F5EEDF",
+    },
+    {
+        "id": "white-cub-soy-coconut-curd-2x450g", "brand": "White Cub", "name": "Soy-coconut curd (pack of 2 × 450 g)",
+        "category": "Curd", "packSize": 900, "packUnit": "g", "price": 240, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["Seller says it has all nine essential amino acids (\"complete protein\") and probiotics, with no cholesterol",
+                                 "Preservative-free, lactose-free, gluten-free (seller)",
+                                 "Same-day delivery for orders placed before 4 PM, in the cities the seller lists"],
+        "ingredients": "Soybeans, coconut, water, live culture.", "allergens": "Soy; coconut.",
+        "veganLabelChecked": True, "storage": "Chilled",
+        "retailer": "White Cub website", "url": "https://whitecub.in/products/soy-coconut-curd",
+        "imageUrl": "https://whitecub.in/cdn/shop/files/SoyCoconutCurd_Front.png?v=1782302259&width=900",
+        "where": [{"name": "White Cub website", "url": "https://whitecub.in/products/soy-coconut-curd"}],
+        "delivery": {"scope": "cities", "cities": ["Delhi NCR", "Mumbai", "Bengaluru"], "source": "https://whitecub.in/collections/vegan-curd-1-old",
+                     "note": "White Cub lists curds for Delhi NCR, Mumbai, Bangalore and Pune, and none for Hyderabad. On 7 Dec the Pune listing was marked out of stock."},
+        "hue": "#F2ECDD",
+    },
+    {
+        "id": "white-cub-peanut-curd-2x450g", "brand": "White Cub", "name": "Peanut curd (pack of 2 × 450 g)",
+        "category": "Curd", "packSize": 900, "packUnit": "g", "price": 270, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["Seller says it is protein-rich with probiotics, and has more protein than usual dairy curd",
+                                 "Preservative-free, lactose-free, gluten-free (seller)",
+                                 "Same-day delivery for orders placed before 4 PM, in the cities the seller lists"],
+        "ingredients": "Peanut, brown rice, water, live culture.", "allergens": "Peanuts.",
+        "veganLabelChecked": True, "storage": "Chilled",
+        "retailer": "White Cub website", "url": "https://whitecub.in/products/peanut-curd",
+        "imageUrl": "https://whitecub.in/cdn/shop/files/PeanutCurd_Front.png?v=1782302394&width=900",
+        "where": [{"name": "White Cub website", "url": "https://whitecub.in/products/peanut-curd"}],
+        "delivery": {"scope": "cities", "cities": ["Delhi NCR", "Mumbai", "Bengaluru"], "source": "https://whitecub.in/collections/vegan-curd-1-old",
+                     "note": "White Cub lists curds for Delhi NCR, Mumbai, Bangalore and Pune, and none for Hyderabad. On 7 Dec the Pune listing was marked out of stock."},
+        "hue": "#F3EBD9",
+    },
+    # ---------------------------------------------------------------- kits & cultures (make curd at home)
+    {
+        "id": "ultx-soya-curd-kit-2l", "brand": "Ultx", "name": "Plant-based soya curd kit (makes 2 L)",
+        "category": "Kits & cultures", "packSize": None, "packUnit": "g", "price": 325, "mrp": 375, "servingSize": None,
+        "per100": {}, "claims": ["Curd premix and curd culture in one box; you add only water (seller)",
+                                 "Seller says the premix is calcium-rich and protein-dense",
+                                 "6 months shelf life from the manufacturing date (seller)", "A 4 L size is also listed at ₹620"],
+        "ingredients": "Soya milk powder, sugar, curd culture (in a separate pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "Vegan Dukan", "url": "https://vegandukan.com/products/ultx-vegan-curd-kit",
+        "imageUrl": "https://vegandukan.com/cdn/shop/files/soyacurdkitfrontimage.jpg?v=1767012064&width=533",
+        "where": [{"name": "Vegan Dukan", "url": "https://vegandukan.com/products/ultx-vegan-curd-kit"}],
+        "delivery": {"scope": "pan-india", "source": "https://vegandukan.com/collections/vegan-curd-online",
+                     "note": "Vegan Dukan marks this \"Pan India\" and says delivery takes 2 to 5 days."},
+        "hue": "#F3EDE0",
+    },
+    {
+        "id": "ultx-soya-curd-culture-10", "brand": "Ultx", "name": "Soya curd culture, 10 sachets",
+        "category": "Kits & cultures", "packSize": None, "packUnit": "g", "price": 299, "mrp": 349, "servingSize": None,
+        "per100": {}, "claims": ["Seller's method: warm a 1 L pack of soya milk to 40 to 42 °C (do not boil), stir in one sachet, keep it warm for 6 to 8 hours, then chill and finish within 2 to 3 days",
+                                 "Storage per seller: deep freezer for 18 months, or 1 month at 20 to 25 °C (the seller advises against leaving it out in hot weather)"],
+        "ingredients": "Lactic acid bacteria (LAB).", "allergens": "None listed for the culture. The soya milk you add contains soy.",
+        "veganLabelChecked": True, "storage": "Frozen",
+        "retailer": "Vegan Dukan", "url": "https://vegandukan.com/products/ultx-vegan-curd-culture-10-sachets-online",
+        "imageUrl": "https://vegandukan.com/cdn/shop/files/curdculturefrontimage.jpg?v=1767012013&width=533",
+        "where": [{"name": "Vegan Dukan", "url": "https://vegandukan.com/products/ultx-vegan-curd-culture-10-sachets-online"}],
+        "delivery": {"scope": "pan-india", "source": "https://vegandukan.com/collections/vegan-curd-online",
+                     "note": "Vegan Dukan marks this \"Pan India\" and says delivery takes 2 to 5 days. Keep the sachets in the freezer once they arrive."},
+        "hue": "#EFEFE4",
     },
     # ---------------------------------------------------------------- cheese
     {
@@ -281,6 +344,7 @@ PRODUCTS = [
 
 for _p in PRODUCTS:
     _p.setdefault("checkedAt", CHECKED_AT)
+    _p.setdefault("delivery", {"scope": "check"})
     _p.setdefault("notes", [])
 
 PRODUCTS_BY_ID = {p["id"]: p for p in PRODUCTS}

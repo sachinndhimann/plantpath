@@ -39,7 +39,7 @@ export interface Profile {
   iodizedSalt: string; consentAt?: string;
 }
 
-export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro" }
+export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean; city?: string }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro" }
 
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;
@@ -49,6 +49,26 @@ export interface Product {
   notes: { author: string; text: string }[]; hue: string; proteinPerServing: number | null; proteinPer100Rs: number | null;
   saved: boolean; supplementNote?: string; recipes?: { id: string; title: string; art: DishArt; hue: string }[];
   allergyConflicts?: string[];
+  delivery: Delivery; guides?: { id: string; title: string }[];
+}
+
+/** How a product's primary listing reaches a city. `fit` is null until a city is chosen. */
+export interface Delivery {
+  scope: "pan-india" | "cities" | "check"; cities: string[]; note: string; source: string | null;
+  fit: "ships" | "local" | "elsewhere" | "check" | null; label: string;
+}
+
+export interface City { name: string; state: string; region: string; lat: number; lon: number }
+
+export interface StapleCard {
+  id: string; title: string; tagline: string; group: string; category: string; hue: string; yields: string;
+  activeMin: number; waitNote: string; difficulty: string; allergens: string[];
+}
+export interface Staple extends StapleCard {
+  ingredients: { name: string; amount: string; note?: string }[]; equipment: string[]; steps: string[]; safety: string[];
+  storage: string; tips: string[]; troubleshooting: { problem: string; fix: string }[];
+  buy: { label: string; products: Product[] }[]; recipes: { id: string; title: string; art: DishArt; hue: string }[];
+  relatedGuides: StapleCard[]; sources: { title: string; url: string }[]; city: string | null;
 }
 
 export interface Ingredient { id: string; name: string; category: string; unit: string; allergens: string[] }

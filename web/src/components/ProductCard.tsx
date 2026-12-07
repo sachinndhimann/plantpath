@@ -29,6 +29,16 @@ export function ProductImage({ p, big }: { p: Product; big?: boolean }) {
   );
 }
 
+const FIT_STYLE: Record<string, string> = { ships: "green", local: "green", check: "outline", elsewhere: "mustard" };
+
+/** Where this listing delivers, and (once a city is chosen) whether it reaches that city. */
+export function DeliveryBadge({ p }: { p: Product }) {
+  const d = p.delivery;
+  const tone = d.fit ? FIT_STYLE[d.fit] : "outline";
+  const icon = d.fit === "elsewhere" ? "alert" : d.fit === "check" || !d.fit ? "pin" : "check";
+  return <span className={`badge ${tone}`}><Icon name={icon} size={13} /> {d.label}</span>;
+}
+
 export const packLabel = (p: Product) => (p.packSize ? `${p.packSize} ${p.packUnit}` : "Pack size on listing");
 
 export function Price({ p }: { p: Product }) {
@@ -40,7 +50,7 @@ export function Price({ p }: { p: Product }) {
   );
 }
 
-export default function ProductCard({ p, compared, onCompare }: { p: Product; compared: boolean; onCompare: () => void }) {
+export default function ProductCard({ p, compared = false, onCompare }: { p: Product; compared?: boolean; onCompare?: () => void }) {
   return (
     <article className="pcard">
       <Link href={`/products/${p.id}`} style={{ textDecoration: "none" }} aria-label={`${p.brand} ${p.name}`}>
@@ -55,6 +65,10 @@ export default function ProductCard({ p, compared, onCompare }: { p: Product; co
         {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Listed as vegan</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
         {p.storage && <span className="badge">{p.storage}</span>}
       </div>
+      <div className="stack-sm" style={{ gap: 4 }}>
+        <div className="row" style={{ gap: 6 }}><DeliveryBadge p={p} /></div>
+        {p.delivery.fit === "elsewhere" && <span className="tiny muted">The seller delivers in {p.delivery.cities.join(", ")}.</span>}
+      </div>
       <div className="kv">
         <div><span className="tiny muted">Price</span><Price p={p} /><span className="tiny muted">{packLabel(p)}</span></div>
         {p.per100.protein != null ? (
@@ -67,9 +81,11 @@ export default function ProductCard({ p, compared, onCompare }: { p: Product; co
         <a className="btn sm" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"} style={{ flex: 1 }}>
           Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={15} />
         </a>
-        <button className="btn sm secondary" aria-pressed={compared} onClick={onCompare} aria-label={compared ? `Remove ${p.name} from comparison` : `Compare ${p.name}`}>
-          {compared ? <Icon name="check" size={16} /> : <Icon name="plus" size={16} />} Compare
-        </button>
+        {onCompare && (
+          <button className="btn sm secondary" aria-pressed={compared} onClick={onCompare} aria-label={compared ? `Remove ${p.name} from comparison` : `Compare ${p.name}`}>
+            {compared ? <Icon name="check" size={16} /> : <Icon name="plus" size={16} />} Compare
+          </button>
+        )}
       </div>
       {p.affiliate && <span className="tiny muted">Affiliate link: PlantPath may earn a commission.</span>}
     </article>

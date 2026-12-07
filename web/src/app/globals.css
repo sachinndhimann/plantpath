@@ -390,3 +390,25 @@ textarea.input { min-height: 110px; resize: vertical; }
 .bars.dense { gap: 2px; }
 .bars.dense .b { border-radius: 4px 4px 2px 2px; }
 .bars.dense .col span { white-space: nowrap; overflow: visible; }
+
+/* ---------------- Make it yourself / city ---------------- */
+.seg .segl { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border-radius: 999px; font-size: 14px; text-decoration: none; color: var(--charcoal); }
+.seg .segl:hover { background: rgb(255 255 255 / 60%); }
+.citychip b { font-weight: 700; }
+.citylist { display: grid; max-height: min(46dvh, 360px); overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cityrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 15px; text-align: left; }
+.cityrow:last-child { border-bottom: 0; }
+.cityrow[aria-selected="true"] { background: var(--leaf-soft); font-weight: 600; }
+.cityrow:hover:not(:disabled) { background: var(--cream-2); }
+.guide-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.gcard { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit; transition: transform .15s var(--ease), box-shadow .15s; }
+.gcard:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.gcard .gart { height: 84px; border-radius: 14px; display: grid; place-items: center; }
+.gcard h3 { margin: 0; }
+.gsteps { margin: 0; padding-left: 0; list-style: none; counter-reset: s; display: grid; gap: 12px; }
+.gsteps li { counter-increment: s; display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start; }
+.gsteps li::before { content: counter(s); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--leaf-soft); color: var(--leaf-dark); font-weight: 700; font-size: 14px; }
+.gings { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.gings li { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.gings li:last-child { border-bottom: 0; padding-bottom: 0; }
+.trbl { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

@@ -451,3 +451,64 @@ def test_plan_portions_meet_protein_target(client):
 def test_health_reports_database(client):
     r = client.get("/health").json()
     assert r["ok"] and r["database"] == "sqlite" and "warning" not in r
+
+
+# ------------------------------------------------------------ city availability and DIY staples
+
+def test_city_availability_is_honest(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    cities = client.get("/cities", headers=h).json()["cities"]
+    assert any(c["name"].startswith("Mohali") and c["region"] == "Chandigarh tricity" for c in cities)
+    assert client.put("/me/settings", json={"city": "Atlantis"}, headers=h).status_code == 400
+
+    # No city: no fit claims
+    base = client.get("/products?category=Curd", headers=h).json()
+    assert base["city"] is None and all(p["delivery"]["fit"] is None for p in base["products"])
+
+    r = client.put("/me/settings", json={"city": "Mohali (SAS Nagar)"}, headers=h)
+    assert r.status_code == 200 and client.get("/me", headers=h).json()["settings"]["city"].startswith("Mohali")
+    curd = {p["id"]: p for p in client.get("/products?category=Curd", headers=h).json()["products"]}
+    # White Cub only lists Delhi NCR, Mumbai, Bangalore (Pune out of stock): not Mohali
+    assert curd["white-cub-peanut-curd-2x450g"]["delivery"]["fit"] == "elsewhere"
+    assert curd["white-cub-peanut-curd-2x450g"]["delivery"]["label"] == "Not delivered to Mohali"
+    # Chilled marketplace listing: we don't claim, and say to check
+    assert curd["one-good-peanut-curd-450g"]["delivery"]["fit"] == "check"
+    assert "pincode" in curd["one-good-peanut-curd-450g"]["delivery"]["note"]
+    # Not-delivered products sort last, and can be hidden
+    ids = list(curd)
+    assert ids[-1].startswith("white-cub") and ids[-2].startswith("white-cub")
+    avail = client.get("/products?category=Curd&available=true", headers=h).json()["products"]
+    assert [p["id"] for p in avail] == ["one-good-peanut-curd-450g"]
+    # Kits that ship pan-India are available everywhere, including Mohali
+    kits = client.get("/products?category=Kits%20%26%20cultures", headers=h).json()["products"]
+    assert {p["id"] for p in kits} == {"ultx-soya-curd-kit-2l", "ultx-soya-curd-culture-10"}
+    assert all(p["delivery"]["fit"] == "ships" for p in kits)
+    # Same product in a city the seller does serve (NCR): Noida is part of Delhi NCR
+    noida = client.get("/products?category=Curd&city=Noida", headers=h).json()["products"]
+    assert next(p for p in noida if p["id"].startswith("white-cub-peanut"))["delivery"]["fit"] == "local"
+    assert client.get("/products?category=Curd", headers=h).json()["diy"]["Curd"][0]["id"] == "soya-curd"
+    # Clearing the city
+    client.put("/me/settings", json={"city": ""}, headers=h)
+    assert "city" not in client.get("/me", headers=h).json()["settings"]
+
+
+def test_staples_guides_link_to_real_products(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    lst = client.get("/staples", headers=h).json()
+    ids = {g["id"] for g in lst["staples"]}
+    assert {"soy-milk", "soya-curd", "peanut-curd", "tofu", "seitan"} <= ids
+    for gid in ids:
+        g = client.get(f"/staples/{gid}", headers=h).json()
+        assert g["steps"] and g["ingredients"] and g["storage"] and g["safety"]
+        for b in g["buy"]:
+            assert b["products"], gid
+    soy = client.get("/staples/soy-milk", headers=h).json()
+    assert any("boil" in x.lower() for x in soy["safety"])  # the one safety step that must not be skipped
+    tofu = client.get("/staples/tofu", headers=h).json()
+    assert any(r["id"] == "palak-tofu" for r in tofu["recipes"])
+    assert client.get("/staples/nope", headers=h).status_code == 404
+    # The product page points back to the guides that use it
+    p = client.get("/products/ultx-soya-curd-culture-10", headers=h).json()
+    assert any(g["id"] == "soya-curd" for g in p["guides"])

@@ -21,10 +21,13 @@ from sqlmodel import Session, delete, select
 
 from . import auth, billing, db
 from .affiliate import affiliate_url
+from .availability import delivery_view
+from .data.cities import CITIES, CITY_BY_NAME
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
 from .data.products import CATEGORIES as PRODUCT_CATEGORIES, CHECKED_AT as PRODUCTS_CHECKED_AT, PRODUCTS, PRODUCTS_BY_ID
 from .data.recipes import RECIPES
+from .data.staples import GROUPS as STAPLE_GROUPS, STAPLES, STAPLES_BY_ID, CHECKED_AT as STAPLES_CHECKED_AT
 from .grocery import build_grocery
 from .nutrition import add_nutrients, compute_recipe, rounded, scale_nutrients
 from .planner import generate_plan, slots_for, swap_options
@@ -211,11 +214,25 @@ class SettingsIn(BaseModel):
     notifications: Optional[bool] = None
     weightTracking: Optional[bool] = None
     remindersTime: Optional[str] = None
+    city: Optional[str] = None  # a name from /cities; "" clears it
+
+
+@router.get("/cities")
+def cities():
+    return {"cities": CITIES}
 
 
 @router.put("/me/settings")
 def put_settings(body: SettingsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
-    u.settings = {**(u.settings or {}), **body.model_dump(exclude_none=True)}
+    if body.city and body.city not in CITY_BY_NAME:
+        raise HTTPException(400, "Pick a city from the list")
+    settings = {**(u.settings or {}), **body.model_dump(exclude_none=True, exclude={"city"})}
+    if body.city is not None:
+        if body.city:
+            settings["city"] = body.city
+        else:
+            settings.pop("city", None)
+    u.settings = settings
     s.add(u)
     s.commit()
     return u.settings
@@ -939,7 +956,7 @@ def clear_extras(u: db.User = Depends(current_user), s: Session = Depends(db.get
 
 # ---------------------------------------------------------------- products
 
-def product_out(p: dict, saved: set[str]) -> dict:
+def product_out(p: dict, saved: set[str], city: str | None = None) -> dict:
     prot = p["per100"].get("protein")
     unit_factor = p["packSize"] / 100 if p["packSize"] and p["packUnit"] in ("g", "ml") else None
     protein_per_100rs = round(prot * unit_factor / p["price"] * 100, 1) if prot and unit_factor else None
@@ -952,15 +969,24 @@ def product_out(p: dict, saved: set[str]) -> dict:
             where.append({**w, "url": wurl, "affiliate": waff})
         else:
             where.append({**w, "affiliate": False})
-    return {**p, "url": url, "affiliate": is_aff, "where": where,
+    return {**p, "url": url, "affiliate": is_aff, "where": where, "delivery": delivery_view(p, city),
             "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
+
+
+def _city_for(u: db.User, city: Optional[str]) -> Optional[str]:
+    c = city if city is not None else (u.settings or {}).get("city")
+    return c if c in CITY_BY_NAME else None
 
 
 @router.get("/products")
 def products(category: str = "", q: str = "", sort: Literal["featured", "protein-value", "price", "protein"] = "featured",
+             city: Optional[str] = None, available: bool = False,
              u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """`city` defaults to the one saved in the person's settings. `available` hides products
+    that the seller says are not delivered to that city (marketplace listings stay)."""
     saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
-    out = [product_out(p, saved) for p in PRODUCTS
+    city = _city_for(u, city)
+    out = [product_out(p, saved, city) for p in PRODUCTS
            if (not category or p["category"] == category)
            and (not q or q.lower() in (p["brand"] + " " + p["name"] + " " + p["category"] + " " + p["ingredients"]).lower())]
     if sort == "protein-value":
@@ -969,12 +995,21 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
         out.sort(key=lambda p: p["price"])
     elif sort == "protein":
         out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
+    if city:
+        if available:
+            out = [p for p in out if p["delivery"]["fit"] != "elsewhere"]
+        else:
+            out.sort(key=lambda p: p["delivery"]["fit"] == "elsewhere")  # stable: keeps the chosen order otherwise
+    diy: dict[str, list[dict]] = {}
+    for st in STAPLES:
+        diy.setdefault(st["category"], []).append({"id": st["id"], "title": st["title"]})
     return {"products": out, "categories": PRODUCT_CATEGORIES, "checkedAt": PRODUCTS_CHECKED_AT,
-            "affiliateLinks": any(p["affiliate"] for p in out)}
+            "affiliateLinks": any(p["affiliate"] for p in out), "city": city, "diy": diy}
 
 
 @router.get("/products/{pid}")
-def product_detail(pid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+def product_detail(pid: str, city: Optional[str] = None, u: db.User = Depends(current_user),
+                   s: Session = Depends(db.get_session)):
     p = PRODUCTS_BY_ID.get(pid)
     if not p:
         raise HTTPException(404, "Product not found")
@@ -987,7 +1022,42 @@ def product_detail(pid: str, u: db.User = Depends(current_user), s: Session = De
     words = {"soy": "soy", "peanut": "peanut", "gluten": "gluten", "tree-nut": "tree nut", "sesame": "sesame", "mustard": "mustard"}
     text = (p["allergens"] + " " + p["ingredients"]).lower()
     conflicts = [a for a in allergies if words[a] in text or (a == "tree-nut" and "cashew" in text)]
-    return {**product_out(p, saved), "recipes": recipes, "allergyConflicts": conflicts}
+    guides = [{"id": g["id"], "title": g["title"]} for g in STAPLES if any(pid in b["productIds"] for b in g["buy"])]
+    return {**product_out(p, saved, _city_for(u, city)), "recipes": recipes, "allergyConflicts": conflicts, "guides": guides}
+
+
+# ---------------------------------------------------------------- make it yourself
+
+def _staple_card(g: dict) -> dict:
+    return {k: g[k] for k in ("id", "title", "tagline", "group", "category", "hue", "yields", "activeMin", "waitNote",
+                              "difficulty", "allergens")}
+
+
+@router.get("/staples")
+def staples():
+    return {"staples": [_staple_card(g) for g in STAPLES], "groups": STAPLE_GROUPS, "checkedAt": STAPLES_CHECKED_AT}
+
+
+@router.get("/staples/{gid}")
+def staple_detail(gid: str, city: Optional[str] = None, u: db.User = Depends(current_user),
+                  s: Session = Depends(db.get_session)):
+    g = STAPLES_BY_ID.get(gid)
+    if not g:
+        raise HTTPException(404, "Guide not found")
+    city = _city_for(u, city)
+    saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
+    buy = []
+    for b in g["buy"]:
+        prods = [product_out(PRODUCTS_BY_ID[i], saved, city) for i in b["productIds"]]
+        if city:
+            prods.sort(key=lambda p: p["delivery"]["fit"] == "elsewhere")
+        buy.append({"label": b["label"], "products": prods})
+    recipes = []
+    if g.get("ingredientId"):
+        recipes = [{"id": r["id"], "title": r["title"], "art": r["art"], "hue": r["hue"]}
+                   for r in all_recipes(s, u.id) if any(i["id"] == g["ingredientId"] for i in r["ingredients"])]
+    related = [_staple_card(STAPLES_BY_ID[r]) for r in g["related"]]
+    return {**g, "tips": g.get("tips", []), "buy": buy, "recipes": recipes, "relatedGuides": related, "city": city}
 
 
 class SaveIn(BaseModel):
