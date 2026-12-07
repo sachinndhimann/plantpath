@@ -53,14 +53,14 @@ CATEGORY_RULES = [
 NEW_CATEGORY_RULES = [
     ("Nut & seed butters", re.compile(r"\b(peanut butter|almond butter|cashew butter|nut butter|seed butter|tahini|sunflower butter)\b", re.I)),
     ("Protein powder", re.compile(r"\b(protein powder|pea protein|soy protein|plant protein|whey alternative)\b", re.I)),
-    ("Plant butter & spreads", re.compile(r"\b(plant butter|vegan butter|margarine|spread|mayo|mayonnaise|vegan ghee)\b", re.I)),
+    ("Butter & ghee", re.compile(r"\b(plant[- ]based butter|plant butter|vegan butter|dairy[- ]free butter|vegan ghee|plant[- ]based ghee|plant ghee|ghee|butter|margarine|spreads?)\b", re.I)),
     ("Plant cream & desserts", re.compile(r"\b(cream|ice ?cream|dessert|whipping|coconut cream)\b", re.I)),
     ("Nutritional yeast", re.compile(r"\b(nutritional yeast)\b", re.I)),
 ]
 # Vegan by nature: no vegan wording needed on the listing.
 INHERENTLY_VEGAN = {"Tofu", "Tempeh", "Seitan"}
-EXCLUDE = re.compile(r"\b(gift|card|t-?shirt|bag|subscription|bundle|combo|sample|trial|shipping|cat|dog|pet|supplement|capsule|tablet|softgel)\b", re.I)
-HUES = {"Nut & seed butters": "#F0E6D2", "Protein powder": "#EFEAE0", "Plant butter & spreads": "#F4EEDA",
+EXCLUDE = re.compile(r"\b(cocoa butter|shea|body butter|butter ?milk|buttermilk|butter chicken|gift|card|t-?shirt|bag|subscription|bundle|combo|sample|trial|shipping|cat|dog|pet|supplement|capsule|tablet|softgel)\b", re.I)
+HUES = {"Nut & seed butters": "#F0E6D2", "Protein powder": "#EFEAE0", "Butter & ghee": "#F4EEDA",
         "Plant cream & desserts": "#F3EEE6", "Nutritional yeast": "#F3EBCB", "Plant milk": "#F2ECDF", "Curd": "#F2ECDD", "Cheese": "#F4ECD6", "Tofu": "#EEF0E6", "Tempeh": "#EFE8D8",
         "Seitan": "#EFE6D6", "Mock meat": "#EFE4D4", "Protein foods": "#F1ECDD", "Kits & cultures": "#EEF1F6"}
 

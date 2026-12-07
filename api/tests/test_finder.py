@@ -75,3 +75,14 @@ def test_new_categories_and_coverage_table():
     assert finder.category_for("Plant protein powder 1 kg") == "Protein powder"
     md = finder.report_md({}, [], {"S": "ok"}, [{"category": "Nutritional yeast"}])
     assert "## Coverage" in md and "Tofu" in md and "not in the app yet" in md
+
+
+def test_butter_and_ghee_need_vegan_wording():
+    src = {"name": "Mixed Store", "kind": "shopify", "base": "https://m.example", "vegan_only": False}
+    mk = lambda title, body: finder.make_candidate(src, title=title, brand="B", url="https://m.example/p/" + title[:6], body=body, image=None, price="400", mrp=None)
+    assert mk("Cow ghee 500 ml", "Pure desi ghee.") is None
+    assert mk("Salted butter 100 g", "Creamy butter.") is None
+    assert mk("Vegan butter 200 g", "Plant-based and dairy-free.")["category"] == "Butter & ghee"
+    assert mk("Vegan ghee 250 ml", "Plant-based ghee alternative.")["category"] == "Butter & ghee"
+    assert finder.category_for("Peanut butter 340 g") == "Nut & seed butters"  # not butter & ghee
+    assert finder.category_for("Cocoa butter 100 g") is None
