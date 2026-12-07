@@ -90,10 +90,38 @@ def _now() -> int:
     return int(time.time())
 
 
-def is_pro(u: db.User) -> bool:
+def trial_days() -> int:
+    """TRIAL_DAYS: length of the free Pro trial (default 7; 0 switches it off). No card, no auto-charge."""
+    try:
+        return max(0, min(60, int(_env("TRIAL_DAYS") or 7)))
+    except ValueError:
+        return 7
+
+
+def trial_active(u: db.User) -> bool:
+    return bool(u.trial_until and u.trial_until > _now())
+
+
+def has_paid(u: db.User) -> bool:
+    """Comped or paying (not just trialling)."""
     if u.email and u.email.lower() in _comp_emails():
         return True
     return bool(u.pro_until and u.pro_until > _now())
+
+
+def is_pro(u: db.User) -> bool:
+    return has_paid(u) or trial_active(u)
+
+
+def start_trial(u: db.User) -> None:
+    if trial_days() <= 0:
+        raise BillingError("The free trial isn't available right now.")
+    if has_paid(u) or trial_active(u):
+        raise BillingError("You already have PlantPath Pro.")
+    if u.trial_used_at:
+        raise BillingError("Your free trial has already been used.")
+    u.trial_until = _now() + trial_days() * 86400
+    u.trial_used_at = datetime.now(timezone.utc).date().isoformat()
 
 
 def history_limit(u: db.User) -> int:
@@ -112,13 +140,18 @@ def pro_required(feature: str, message: str) -> dict:
 def status(u: db.User) -> dict:
     pro = is_pro(u)
     comp = bool(u.email and u.email.lower() in _comp_emails())
-    until = u.pro_until if pro and not comp else None
+    paid = has_paid(u)
+    until = u.pro_until if paid and not comp else None
+    trialling = trial_active(u) and not paid
     return {
         "plan": "pro" if pro else "free",
         "complimentary": comp,
         "proUntil": datetime.fromtimestamp(until, timezone.utc).date().isoformat() if until else None,
         "subscriptionStatus": u.rzp_status,
         "cancelAtPeriodEnd": bool(u.rzp_cancel_at_end),
+        "trial": {"days": trial_days(), "available": trial_days() > 0 and not u.trial_used_at and not paid,
+                  "active": trialling,
+                  "until": datetime.fromtimestamp(u.trial_until, timezone.utc).date().isoformat() if trialling else None},
         "limits": {"historyDays": history_limit(u), "ownRecipes": own_recipe_limit(u)},
     }
 

@@ -57,6 +57,9 @@ class User(SQLModel, table=True):
     rzp_subscription_id: Optional[str] = None
     rzp_status: Optional[str] = None
     rzp_cancel_at_end: Optional[bool] = None
+    # Free trial: one per account. trial_until is a Unix time; trial_used_at marks it spent.
+    trial_until: Optional[int] = None
+    trial_used_at: Optional[str] = None
 
 
 class Meal(SQLModel, table=True):
