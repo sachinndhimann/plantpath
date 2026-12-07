@@ -648,6 +648,28 @@ def test_label_job_fills_gaps_only_and_is_protected(client, monkeypatch):
     assert hh == {"jobConfigured": True, "visionEnabled": False}
 
 
+# ------------------------------------------------------------ weekly recap
+
+def test_weekly_recap_is_gentle_with_little_data_and_names_gaps_with_enough(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    today_s = date.today().isoformat()
+    empty = client.get(f"/recap/week?end={today_s}", headers=h).json()
+    assert empty["headline"].startswith("Nothing logged") and not empty["enoughData"] and empty["watch"] == []
+    assert empty["suggestion"]["nutrient"] == "b12"
+    # Log a light day on four days: enough data to judge, and protein shows up as a gap.
+    for i in range(4):
+        d = (date.today() - timedelta(days=i)).isoformat()
+        assert client.post("/logs", json={"date": d, "slot": "lunch", "label": "Toast", "portion": 1,
+                                          "nutrients": {"energy": 300, "protein": 5, "fibre": 90, "iron": 90, "calcium": 3000,
+                                                        "zinc": 90, "b12": 90, "vitd": 90, "ala": 90}}, headers=h).status_code in (200, 201)
+    r = client.get(f"/recap/week?end={today_s}", headers=h).json()
+    assert r["enoughData"] and r["loggedDays"] == 4
+    assert any(w["code"] == "protein" for w in r["watch"])
+    assert "may need attention" in r["headline"]
+    assert all("deficien" not in x.lower() for x in [r["headline"], r["suggestion"]["text"], *r["wins"]])
+    assert client.get(f"/recap/week?end={today_s}").status_code in (400, 401)
+
 # ------------------------------------------------------------ what to cook now
 
 def test_cook_now_ranks_by_what_you_have(client):

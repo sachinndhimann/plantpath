@@ -1324,6 +1324,64 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
 
 MIN_DAYS_FOR_STATUS = 3
 
+WEEK_TIPS = {
+    "protein": "Add a bowl of dal, roasted chana or tofu to one more meal a day.",
+    "iron": "Pair dal, chana or greens with lemon or tomato, and keep tea away from those meals.",
+    "calcium": "Ragi, calcium-set tofu or fortified soy curd can help with calcium.",
+    "zinc": "Pumpkin seeds, chickpeas and whole grains are good zinc sources to add.",
+    "fibre": "Swap one refined-flour meal for whole grains, millets or a bowl of dal.",
+    "vitd": "Vitamin D is hard to get from food. Ask a doctor about testing, and look at fortified foods.",
+    "ala": "A spoon of ground flax on oats or in roti dough adds omega-3 ALA.",
+}
+
+
+@router.get("/recap/week")
+def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """The last seven days in plain words: what went well, what may need attention, one practical step.
+    Deterministic rules, educational only. Free for everyone (it uses the 7-day window)."""
+    p = progress(end=end, days=7, u=u, s=s)
+    logged, days = p["loggedDays"], 7
+    planned, done = p["consistency"]["planned"], p["consistency"]["logged"]
+    wins, watch = [], []
+    if logged >= 1:
+        wins.append(f"You logged something on {logged} of 7 days.")
+    if planned and done:
+        wins.append(f"You logged {done} of {planned} planned meals.")
+    if p["plantMeals"]:
+        wins.append(f"{p['plantMeals']} plant-based {'meal' if p['plantMeals'] == 1 else 'meals'} logged.")
+    if p["b12SourceSet"]:
+        wins.append("A B12 source is set up.")
+    enough = logged >= MIN_DAYS_FOR_STATUS
+    if enough:
+        for c in p["coverage"]:
+            if c["status"] == "on track":
+                wins.append(f"{c['label']} is on track with your estimate.")
+            elif c["status"] == "may need attention":
+                watch.append({"code": c["code"], "label": c["label"], "pct": round(c["avg"] / c["target"] * 100) if c["target"] else 0})
+    else:
+        wins = wins[:3]
+    watch.sort(key=lambda w: w["pct"])
+    if not p["b12SourceSet"]:
+        tip = {"nutrient": "b12", "text": "Set up a reliable B12 source: fortified foods or a supplement you already take."}
+    elif not enough:
+        tip = {"nutrient": None, "text": "Log a few more days and we'll show how your week looks against your estimates."}
+    elif watch:
+        n = watch[0]["code"]
+        tip = {"nutrient": n, "text": WEEK_TIPS.get(n, "Check the nutrient guide for food ideas.")}
+    else:
+        tip = {"nutrient": None, "text": "A steady week. Keep the same rhythm."}
+    if not logged:
+        headline = "Nothing logged in the last 7 days."
+    elif not enough:
+        headline = f"You logged on {logged} of 7 days, so it's still early to read patterns."
+    elif watch:
+        headline = f"A good base this week, with {len(watch)} {'nutrient' if len(watch) == 1 else 'nutrients'} that may need attention."
+    else:
+        headline = "A balanced week against your estimates."
+    return {"end": end, "headline": headline, "wins": wins[:5], "watch": watch[:3], "suggestion": tip,
+            "loggedDays": logged, "days": days, "enoughData": enough,
+            "note": "Averages use only the days you logged, so a day you forgot to log doesn't count against you. Estimates are educational, not medical advice."}
+
 
 class WeightIn(BaseModel):
     date: str

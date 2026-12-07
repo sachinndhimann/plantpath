@@ -158,7 +158,7 @@ export default function Home() {
         </section>
 
         <section className="card" aria-labelledby="week-h">
-          <div className="card-head"><div><h2 id="week-h">Your week</h2><p className="tiny muted">Last 7 days</p></div><Link href="/progress">Details <Icon name="chev" size={14} /></Link></div>
+          <div className="card-head"><div><h2 id="week-h">Your week</h2><p className="tiny muted">Last 7 days</p></div><Link href="/progress">Weekly recap <Icon name="chev" size={14} /></Link></div>
           {!week ? <LoadingBlock rows={2} /> : (
             <div>
               {weekRows.map((r) => (
