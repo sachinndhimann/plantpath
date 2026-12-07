@@ -6,6 +6,7 @@ import GoogleButton from "@/components/GoogleButton";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, Sheet, useToast } from "@/components/ui";
 import { api, clearApiCache, setGuest, useApi } from "@/lib/api";
+import { LANGS, useLang, useT } from "@/lib/i18n";
 import { disablePush, enablePush, pushSupported, type PushConfig } from "@/lib/push";
 import type { Targets } from "@/lib/types";
 
@@ -15,6 +16,8 @@ const PACE: Record<string, string> = { explore: "Exploring plant meals", replace
 export default function ProfilePage() {
   const { me, reload } = useMe();
   const toast = useToast();
+  const tr = useT();
+  const [lang, setLang] = useLang();
   const { data: targets, error, reload: reloadT, setData } = useApi<Targets>("/me/targets");
   const [editT, setEditT] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -114,6 +117,16 @@ export default function ProfilePage() {
               <tr key={k}><td>{LABELS[k]}<div className="tiny muted">{t.source}</div></td><td className="num">{t.value} {t.unit}</td></tr>
             ))}</tbody></table>
           )}
+        </section>
+
+        <section className="card stack-sm" aria-labelledby="lang-h">
+          <h2 id="lang-h">{tr("Language")}</h2>
+          <div className="chips wrap" role="radiogroup" aria-label={tr("Language")}>
+            {LANGS.map((l) => (
+              <button key={l.code} role="radio" aria-checked={lang === l.code} aria-pressed={lang === l.code} className="chip" onClick={() => setLang(l.code)} lang={l.code}>{l.native}</button>
+            ))}
+          </div>
+          <p className="small muted">{tr("Main screens are translated. Recipe text, safety notes and the privacy notice stay in English for now. Translations are pending review by a native speaker.")}</p>
         </section>
 
         <section className="card stack-sm">

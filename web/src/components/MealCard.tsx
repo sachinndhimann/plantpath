@@ -5,6 +5,7 @@ import DishArt from "./DishArt";
 import Icon from "./Icon";
 import { Callout, LoadingBlock, ServingStepper, Sheet, useToast, ErrorState } from "./ui";
 import { api, useApi } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 import { SLOT_LABEL, fmtNum, rupees, servingsLabel } from "@/lib/format";
 import type { DishArt as DishArtT, Meal, Nutrients } from "@/lib/types";
 
@@ -23,13 +24,14 @@ const STATUS: Record<string, { label: string; icon: string }> = {
 export function MealCard({ meal, isNext, onChanged, compact, canLog = true, future = false, children }: {
   meal: Meal; isNext?: boolean; onChanged: () => void; compact?: boolean; canLog?: boolean; future?: boolean; children?: React.ReactNode;
 }) {
+  const tr = useT();
   const [sheet, setSheet] = useState<null | "log" | "swap" | "own">(null);
   const r = meal.recipe;
   const st = STATUS[meal.status];
   const done = meal.status !== "planned";
 
   return (
-    <article className={`meal ${isNext ? "next" : ""} ${meal.status === "skipped" ? "dim" : ""}`} aria-label={`${SLOT_LABEL[meal.slot]}: ${r?.title ?? "your own meal"}`}>
+    <article className={`meal ${isNext ? "next" : ""} ${meal.status === "skipped" ? "dim" : ""}`} aria-label={`${tr(SLOT_LABEL[meal.slot])}: ${r?.title ?? tr("your own meal")}`}>
       {r ? (
         <Link href={`/recipes/${r.id}?servings=${meal.servings}`} aria-hidden tabIndex={-1} style={{ display: "block" }}>
           <DishArt art={r.art} hue={r.hue} title={r.title} />
@@ -38,25 +40,25 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
         <div className="art" style={{ display: "grid", placeItems: "center", background: "var(--cream-2)", borderRadius: 12 }}><Icon name="pot" size={28} stroke="var(--ink-2)" /></div>
       )}
       <div className="stack-sm" style={{ gap: 2 }}>
-        <span className="slot-label">{SLOT_LABEL[meal.slot]}{isNext && " · up next"}</span>
-        {r ? <Link className="title" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="title">Your own meal</span>}
+        <span className="slot-label">{tr(SLOT_LABEL[meal.slot])}{isNext && ` · ${tr("up next")}`}</span>
+        {r ? <Link className="title" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="title">{tr("Your own meal")}</span>}
         {r && !compact && (
           <span className="small muted tnum">
-            {servingsLabel(eatPortion(meal))} · {fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein · {r.minutes} min · {rupees(r.costPerServing)}/serving
+            {servingsLabel(eatPortion(meal), tr)} · {fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} {tr("g protein")} · {r.minutes} {tr("min")} · {rupees(r.costPerServing)}/{tr("serving")}
           </span>
         )}
-        {r && compact && <span className="tiny muted tnum">{servingsLabel(eatPortion(meal))} · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein · {r.minutes} min</span>}
-        {!r && !compact && <span className="small muted">Not planned. Eat as usual, and log it if you like.</span>}
-        {r && r.allergyConflicts.length > 0 && <span className="badge red"><Icon name="alert" size={13} /> Contains {r.allergyConflicts.join(", ")}</span>}
-        {st && <span className={`status ${meal.status}`}><Icon name={st.icon} size={16} /> {st.label}{meal.status === "partial" ? ` (${servingsLabel(meal.portion)})` : ""}</span>}
+        {r && compact && <span className="tiny muted tnum">{servingsLabel(eatPortion(meal), tr)} · {fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} {tr("g protein")} · {r.minutes} {tr("min")}</span>}
+        {!r && !compact && <span className="small muted">{tr("Not planned. Eat as usual, and log it if you like.")}</span>}
+        {r && r.allergyConflicts.length > 0 && <span className="badge red"><Icon name="alert" size={13} /> {tr("Contains")} {r.allergyConflicts.join(", ")}</span>}
+        {st && <span className={`status ${meal.status}`}><Icon name={st.icon} size={16} /> {tr(st.label)}{meal.status === "partial" ? ` (${servingsLabel(meal.portion, tr)})` : ""}</span>}
       </div>
       {canLog && (
         <div className="actions">
-          {r && !done && !future && <button className="btn sm" onClick={() => setSheet("log")}>Log meal</button>}
-          {!r && !done && !future && <button className="btn sm secondary" onClick={() => setSheet("own")}>Log what I ate</button>}
-          {done && <button className="btn sm secondary" onClick={() => setSheet(r ? "log" : "own")}>Change</button>}
+          {r && !done && !future && <button className="btn sm" onClick={() => setSheet("log")}>{tr("Log meal")}</button>}
+          {!r && !done && !future && <button className="btn sm secondary" onClick={() => setSheet("own")}>{tr("Log what I ate")}</button>}
+          {done && <button className="btn sm secondary" onClick={() => setSheet(r ? "log" : "own")}>{tr("Change")}</button>}
           {children}
-          {!done && <button className="btn sm ghost" onClick={() => setSheet("swap")} aria-label={r ? `Swap ${r.title}` : "Plan a plant-based meal here"}><Icon name="swap" size={18} /> {r ? "Swap" : "Plan one"}</button>}
+          {!done && <button className="btn sm ghost" onClick={() => setSheet("swap")} aria-label={r ? `${tr("Swap")} ${r.title}` : tr("Plan a plant-based meal here")}><Icon name="swap" size={18} /> {r ? tr("Swap") : tr("Plan one")}</button>}
         </div>
       )}
       {sheet === "log" && r && <LogSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} onOther={() => setSheet("own")} />}
@@ -69,12 +71,13 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
 /** Compact dashboard row: one tap marks a planned dish as eaten; "more" opens the full log options. */
 export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: boolean; onChanged: () => void }) {
   const toast = useToast();
+  const tr = useT();
   const [sheet, setSheet] = useState<null | "log" | "swap" | "own">(null);
   const [busy, setBusy] = useState(false);
   const r = meal.recipe;
   const done = meal.status !== "planned";
   const st = STATUS[meal.status];
-  const slot = SLOT_LABEL[meal.slot];
+  const slot = tr(SLOT_LABEL[meal.slot]);
 
   async function quickLog() {
     if (!r) { setSheet("own"); return; }
@@ -82,7 +85,7 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
     setBusy(true);
     try {
       await api(`/plan/meals/${meal.id}/log`, { method: "POST", body: { status: "eaten", portion: meal.planPortion || 1 } });
-      toast(`${slot} logged. Nutrition updated.`);
+      toast(tr("{slot} logged. Nutrition updated.", { slot }));
       onChanged();
     } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
   }
@@ -95,18 +98,18 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
         <span className="thumb own"><Icon name="pot" size={24} stroke="var(--ink-2)" /></span>
       )}
       <div>
-        <span className="sl">{slot}{isNext && <span className="next">Up next</span>}</span>
-        {r ? <Link className="t" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="t">Your own meal</span>}
+        <span className="sl">{slot}{isNext && <span className="next">{tr("Up next")}</span>}</span>
+        {r ? <Link className="t" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="t">{tr("Your own meal")}</span>}
         <span className="meta tnum">
-          {st ? <>{st.label}{r ? " · " : ""}</> : null}
-          {r ? `${servingsLabel(eatPortion(meal))} · ${fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · ${fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} g protein` : !st ? "Eat as usual, log it if you like" : ""}
+          {st ? <>{tr(st.label)}{r ? " · " : ""}</> : null}
+          {r ? `${servingsLabel(eatPortion(meal), tr)} · ${fmtNum((r.perServing.energy ?? 0) * eatPortion(meal))} kcal · ${fmtNum((r.perServing.protein ?? 0) * eatPortion(meal), 1)} ${tr("g protein")}` : !st ? tr("Eat as usual, log it if you like") : ""}
         </span>
       </div>
       <div className="acts">
-        <button className="more" onClick={() => setSheet("swap")} aria-label={r ? `Swap ${r.title}` : `Plan a plant-based ${slot.toLowerCase()}`} title="Swap" hidden={done}><Icon name="swap" size={18} /></button>
-        {r && <button className="more" onClick={() => setSheet("log")} aria-label={`More ways to log ${slot.toLowerCase()}`} title="More options"><Icon name="dots" size={18} /></button>}
+        <button className="more" onClick={() => setSheet("swap")} aria-label={r ? `${tr("Swap")} ${r.title}` : tr("Plan a plant-based {slot}", { slot })} title={tr("Swap")} hidden={done}><Icon name="swap" size={18} /></button>
+        {r && <button className="more" onClick={() => setSheet("log")} aria-label={tr("More ways to log {slot}", { slot })} title={tr("More options")}><Icon name="dots" size={18} /></button>}
         <button className={`check ${meal.status}`} aria-pressed={done} disabled={busy} onClick={quickLog}
-          aria-label={done ? `${slot}: ${st?.label}. Change` : r ? `Mark ${slot.toLowerCase()} as eaten` : `Log what you ate for ${slot.toLowerCase()}`}>
+          aria-label={done ? `${slot}: ${tr(st?.label ?? "")}. ${tr("Change")}` : r ? tr("Mark {slot} as eaten", { slot }) : tr("Log what you ate for {slot}", { slot })}>
           <Icon name={st?.icon ?? (r ? "check" : "plus")} size={20} stroke={!done && !r ? "var(--ink-2)" : "currentColor"} />
         </button>
       </div>
@@ -119,6 +122,7 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
 
 function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () => void; onDone: () => void; onOther: () => void }) {
   const toast = useToast();
+  const tr = useT();
   const planned = meal.planPortion || 1;
   const [portion, setPortion] = useState(meal.status === "partial" || meal.status === "eaten" ? meal.portion : planned);
   const [busy, setBusy] = useState(false);
@@ -128,26 +132,26 @@ function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () 
     setErr(null);
     try {
       await api(`/plan/meals/${meal.id}/log`, { method: "POST", body: { status, portion: p } });
-      toast(status === "planned" ? "Log cleared" : status === "skipped" ? "Marked as skipped. No worries." : "Logged. Nutrition updated.");
+      toast(status === "planned" ? tr("Log cleared") : status === "skipped" ? tr("Marked as skipped. No worries.") : tr("Logged. Nutrition updated."));
       onDone();
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Sheet title={`Log ${SLOT_LABEL[meal.slot].toLowerCase()}`} onClose={onClose}>
+    <Sheet title={tr("Log {slot}", { slot: tr(SLOT_LABEL[meal.slot]) })} onClose={onClose}>
       <div className="stack">
-        <p className="muted">{meal.recipe?.title}. What actually happened? Your totals use what you log, not the plan.</p>
-        <button className="btn block" disabled={busy} onClick={() => log("eaten", planned)}><Icon name="check" /> Ate the planned {servingsLabel(planned)}</button>
+        <p className="muted">{meal.recipe?.title}. {tr("What actually happened? Your totals use what you log, not the plan.")}</p>
+        <button className="btn block" disabled={busy} onClick={() => log("eaten", planned)}><Icon name="check" /> {tr("Ate the planned {n}", { n: servingsLabel(planned, tr) })}</button>
         <div className="card flat stack-sm">
-          <span className="small">Ate part of it, or more</span>
+          <span className="small">{tr("Ate part of it, or more")}</span>
           <div className="row between">
             <ServingStepper value={portion} onChange={setPortion} min={0.25} max={3} step={0.25} label="serving" />
-            <button className="btn secondary" disabled={busy} onClick={() => log(portion >= planned ? "eaten" : "partial", portion)}>Log {portion}</button>
+            <button className="btn secondary" disabled={busy} onClick={() => log(portion >= planned ? "eaten" : "partial", portion)}>{tr("Log")} {portion}</button>
           </div>
         </div>
         <div className="row">
-          <button className="btn secondary" disabled={busy} onClick={() => log("skipped")}>Skipped it</button>
-          <button className="btn secondary" disabled={busy} onClick={onOther}><Icon name="swap" size={18} /> Ate something else</button>
-          {meal.status !== "planned" && <button className="btn ghost" disabled={busy} onClick={() => log("planned")}>Clear log</button>}
+          <button className="btn secondary" disabled={busy} onClick={() => log("skipped")}>{tr("Skipped it")}</button>
+          <button className="btn secondary" disabled={busy} onClick={onOther}><Icon name="swap" size={18} /> {tr("Ate something else")}</button>
+          {meal.status !== "planned" && <button className="btn ghost" disabled={busy} onClick={() => log("planned")}>{tr("Clear log")}</button>}
         </div>
         {err && <Callout kind="danger">{err}</Callout>}
       </div>

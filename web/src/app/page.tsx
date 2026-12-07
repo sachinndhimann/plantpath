@@ -6,6 +6,8 @@ import Icon from "@/components/Icon";
 import { MealRow } from "@/components/MealCard";
 import { Empty, ErrorState, LoadingBlock, NutrientBar, ReviewNote } from "@/components/ui";
 import { useApi } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import { LOCALE, useLang } from "@/lib/i18n";
 import { dayLabel, fmtNum, localISO, parseLocal } from "@/lib/format";
 import type { Meal, Nutrients, Targets } from "@/lib/types";
 
@@ -31,6 +33,7 @@ function greeting() {
 }
 
 function Ring({ pct }: { pct: number }) {
+  const tr = useT();
   const r = 54, c = 2 * Math.PI * r;
   const shown = Math.max(0, Math.min(1, pct));
   return (
@@ -45,13 +48,15 @@ function Ring({ pct }: { pct: number }) {
         <circle className="val" cx="64" cy="64" r={r} fill="none" strokeWidth="12" strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={c * (1 - shown)} />
       </svg>
-      <div className="lab"><b className="tnum">{Math.round(pct * 100)}%</b><span>of energy<br />estimate</span></div>
+      <div className="lab"><b className="tnum">{Math.round(pct * 100)}%</b><span>{tr("of energy estimate")}</span></div>
     </div>
   );
 }
 
 export default function Home() {
   const { me } = useMe();
+  const tr = useT();
+  const [lang] = useLang();
   const today = localISO();
   const { data, error, loading, reload } = useApi<Today>(`/today?date=${today}`);
   const { data: week, reload: reloadWeek } = useApi<Week>(`/progress?end=${today}&days=7`);
@@ -80,69 +85,69 @@ export default function Home() {
     <div className="fade-in">
       <div className="dash-head">
         <div>
-          <p className="muted small">{dayLabel(today, { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1>{greeting()}{name ? `, ${name}` : ""}</h1>
-          {planDay && planDay >= 1 && planDay <= 7 && <p className="sub">Day {planDay} of your 7-day plant-based plan</p>}
+          <p className="muted small">{dayLabel(today, { weekday: "long", day: "numeric", month: "long" }, LOCALE[lang])}</p>
+          <h1>{tr(greeting())}{name ? `, ${name}` : ""}</h1>
+          {planDay && planDay >= 1 && planDay <= 7 && <p className="sub">{tr("Day {n} of your 7-day plant-based plan", { n: planDay })}</p>}
         </div>
-        <Link href="/plan" className="pill"><Icon name="leaf" size={16} /> {PACE[me?.profile?.pace ?? ""] ?? "My plan"} <Icon name="chev" size={14} /></Link>
+        <Link href="/plan" className="pill"><Icon name="leaf" size={16} /> {tr(PACE[me?.profile?.pace ?? ""] ?? "My plan")} <Icon name="chev" size={14} /></Link>
       </div>
 
       <div className="dash">
         <section className="card ringcard" aria-labelledby="ring-h">
-          <h2 id="ring-h" className="sr-only">Today at a glance</h2>
+          <h2 id="ring-h" className="sr-only">{tr("Today at a glance")}</h2>
           <Ring pct={energyPct} />
           <div className="stack-sm" style={{ gap: 12 }}>
             <div className="stat"><span className="ic m"><Icon name="flame" size={18} /></span><span className="tnum"><b>{fmtNum(c.energy ?? 0)}</b> <span className="muted small">/ {fmtNum(t.energy.value)} kcal</span></span></div>
-            <div className="stat"><span className="ic"><Icon name="leaf" size={18} /></span><span className="tnum"><b>{fmtNum(c.protein ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.protein.value)} g protein</span></span></div>
-            <div className="stat"><span className="ic"><Icon name="sprout" size={18} /></span><span className="tnum"><b>{fmtNum(c.fibre ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.fibre.value)} g fibre</span></span></div>
-            <p className="tiny muted">From what you logged today. Targets are estimates.</p>
+            <div className="stat"><span className="ic"><Icon name="leaf" size={18} /></span><span className="tnum"><b>{fmtNum(c.protein ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.protein.value)} {tr("g protein")}</span></span></div>
+            <div className="stat"><span className="ic"><Icon name="sprout" size={18} /></span><span className="tnum"><b>{fmtNum(c.fibre ?? 0, 1)}</b> <span className="muted small">/ {fmtNum(t.fibre.value)} {tr("g fibre")}</span></span></div>
+            <p className="tiny muted">{tr("From what you logged today. Targets are estimates.")}</p>
           </div>
         </section>
 
         <section className="card stack-sm" aria-labelledby="focus-h" style={{ gap: 12 }}>
-          <div className="card-head" style={{ marginBottom: 0 }}><h2 id="focus-h">Nutrition focus today</h2><Link href="/nutrients">Guide <Icon name="chev" size={14} /></Link></div>
+          <div className="card-head" style={{ marginBottom: 0 }}><h2 id="focus-h">{tr("Nutrition focus today")}</h2><Link href="/nutrients">{tr("Guide")} <Icon name="chev" size={14} /></Link></div>
           <div className="focus-chips">
             {KEY_NUTRIENTS.map(([code, label]) => {
               const pct = t[code].value ? (c[code] ?? 0) / t[code].value : 0;
               return (
                 <Link key={code} href={`/nutrients/${code}`} className={`nchip ${pct >= 0.9 ? "ok" : "mid"}`} title={t[code].source}>
-                  <span className="dotc" /> {label} <span className="tnum">{Math.min(999, Math.round(pct * 100))}%</span>
+                  <span className="dotc" /> {tr(label)} <span className="tnum">{Math.min(999, Math.round(pct * 100))}%</span>
                 </Link>
               );
             })}
           </div>
           <p className="small">{data.suggestion.text}</p>
           {!data.b12SourceSet && (
-            <Link href="/nutrients/b12" className="btn sm mustard" style={{ justifySelf: "start" }}><Icon name="pill" size={16} /> Set up a B12 source</Link>
+            <Link href="/nutrients/b12" className="btn sm mustard" style={{ justifySelf: "start" }}><Icon name="pill" size={16} /> {tr("Set up a B12 source")}</Link>
           )}
-          <p className="tiny muted">Share of today&apos;s estimate logged so far. Worth noticing over a week, not a single day.</p>
+          <p className="tiny muted">{tr("Share of today’s estimate logged so far. Worth noticing over a week, not a single day.")}</p>
         </section>
 
-        <Link href="/cook" className="card row between" style={{ alignItems: "center", gap: 12, flexWrap: "nowrap" }} aria-label="What should I eat or cook right now?">
+        <Link href="/cook" className="card row between" style={{ alignItems: "center", gap: 12, flexWrap: "nowrap" }} aria-label={tr("What should I eat or cook right now?")}>
           <span className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
             <Icon name="pot" size={28} stroke="var(--leaf-dark)" />
-            <span><b>What should I eat now?</b><br /><span className="small muted">Pick what&apos;s in your kitchen and see what you can make.</span></span>
+            <span><b>{tr("What should I eat now?")}</b><br /><span className="small muted">{tr("Pick what’s in your kitchen and see what you can make.")}</span></span>
           </span>
           <Icon name="chev" size={16} />
         </Link>
 
-        <Link href="/recipes" className="promo" aria-label="Explore plant-based recipes">
+        <Link href="/recipes" className="promo" aria-label={tr("Explore plant-based recipes")}>
           <DishArt art={promo?.art ?? "bowl"} hue={promo?.hue ?? "#d99b28"} title="Plant-based recipes" />
           <div className="in">
-            <span className="badge mustard">Indian home cooking</span>
-            <h3>Explore new plant-based recipes</h3>
-            <span className="go">Browse recipes <Icon name="arrow" size={16} /></span>
+            <span className="badge mustard">{tr("Indian home cooking")}</span>
+            <h3>{tr("Explore new plant-based recipes")}</h3>
+            <span className="go">{tr("Browse recipes")} <Icon name="arrow" size={16} /></span>
           </div>
         </Link>
 
         <section className="card span-2" aria-labelledby="today-meals">
           <div className="card-head">
-            <div><h2 id="today-meals">Today&apos;s meals <span className="muted tnum" style={{ fontWeight: 500 }}>({data.recap.logged}/{data.meals.length})</span></h2></div>
-            <Link href="/plan">View plan <Icon name="chev" size={14} /></Link>
+            <div><h2 id="today-meals">{tr("Today’s meals")} <span className="muted tnum" style={{ fontWeight: 500 }}>({data.recap.logged}/{data.meals.length})</span></h2></div>
+            <Link href="/plan">{tr("View plan")} <Icon name="chev" size={14} /></Link>
           </div>
           {data.meals.length === 0 ? (
-            <Empty icon="plan" title="Nothing planned for today" action={<Link className="btn" href="/plan">Open my plan</Link>}>
-              Your plan may have ended. Generate a fresh week from My Plan.
+            <Empty icon="plan" title={tr("Nothing planned for today")} action={<Link className="btn" href="/plan">{tr("Open my plan")}</Link>}>
+              {tr("Your plan may have ended. Generate a fresh week from My Plan.")}
             </Empty>
           ) : (
             <div className="mlist">
@@ -151,21 +156,21 @@ export default function Home() {
           )}
           {showRecap && (
             <div className="card warm stack-sm" style={{ marginTop: 14, boxShadow: "none" }} aria-live="polite">
-              <h3>Today, in short</h3>
-              <p className="small">{data.recap.text} {allLogged ? "That’s a complete picture of your day." : "Thanks for keeping track."}</p>
+              <h3>{tr("Today, in short")}</h3>
+              <p className="small">{data.recap.text} {allLogged ? tr("That’s a complete picture of your day.") : tr("Thanks for keeping track.")}</p>
             </div>
           )}
         </section>
 
         <section className="card" aria-labelledby="week-h">
-          <div className="card-head"><div><h2 id="week-h">Your week</h2><p className="tiny muted">Last 7 days</p></div><Link href="/progress">Weekly recap <Icon name="chev" size={14} /></Link></div>
+          <div className="card-head"><div><h2 id="week-h">{tr("Your week")}</h2><p className="tiny muted">{tr("Last 7 days")}</p></div><Link href="/progress">{tr("Weekly recap")} <Icon name="chev" size={14} /></Link></div>
           {!week ? <LoadingBlock rows={2} /> : (
             <div>
               {weekRows.map((r) => (
                 <div className="prow" key={r.label}>
                   <span className="ic"><Icon name={r.icon} size={18} /></span>
                   <div>
-                    <span className="small">{r.label}</span>
+                    <span className="small">{tr(r.label)}</span>
                     <div className="ptrack"><i style={{ width: `${r.of ? Math.min(100, (r.v / r.of) * 100) : 0}%` }} /></div>
                   </div>
                   <span className="small tnum muted"><b style={{ color: "var(--charcoal)" }}>{r.v}</b>/{r.of}</span>
@@ -173,35 +178,35 @@ export default function Home() {
               ))}
               <div className="prow">
                 <span className="ic"><Icon name="pill" size={18} /></span>
-                <span className="small">B12 source</span>
-                <span className={`badge ${week.b12SourceSet ? "green" : "mustard"}`}>{week.b12SourceSet ? "Set up" : "Not set"}</span>
+                <span className="small">{tr("B12 source")}</span>
+                <span className={`badge ${week.b12SourceSet ? "green" : "mustard"}`}>{week.b12SourceSet ? tr("Set up") : tr("Not set")}</span>
               </div>
             </div>
           )}
         </section>
 
         <section className="card stack span-2" aria-labelledby="nutrition-head">
-          <div className="card-head" style={{ marginBottom: 0 }}><h2 id="nutrition-head">Nutrition today</h2><span className="badge outline">Logged vs your estimate</span></div>
+          <div className="card-head" style={{ marginBottom: 0 }}><h2 id="nutrition-head">{tr("Nutrition today")}</h2><span className="badge outline">{tr("Logged vs your estimate")}</span></div>
           <div className="grid-2" style={{ gap: 16 }}>
             <div className="stack" style={{ gap: 14 }}>
-              <NutrientBar label="Energy" value={c.energy ?? 0} planned={p.energy} target={t.energy.value} unit="kcal" source={t.energy.source} tone="mustard" />
-              <NutrientBar label="Protein" value={c.protein ?? 0} planned={p.protein} target={t.protein.value} unit="g" source={t.protein.source} />
+              <NutrientBar label={tr("Energy")} value={c.energy ?? 0} planned={p.energy} target={t.energy.value} unit="kcal" source={t.energy.source} tone="mustard" />
+              <NutrientBar label={tr("Protein")} value={c.protein ?? 0} planned={p.protein} target={t.protein.value} unit="g" source={t.protein.source} />
             </div>
             <div className="stack" style={{ gap: 14 }}>
               {KEY_NUTRIENTS.map(([code, label]) => (
-                <NutrientBar key={code} label={label} value={c[code] ?? 0} planned={p[code]} target={t[code].value} unit={t[code].unit} source={t[code].source} />
+                <NutrientBar key={code} label={tr(label)} value={c[code] ?? 0} planned={p[code]} target={t[code].value} unit={t[code].unit} source={t[code].source} />
               ))}
             </div>
           </div>
-          <p className="tiny muted">Solid bar = what you logged. Striped = what&apos;s planned. Targets are configurable estimates, not prescriptions. <Link href="/progress">See all nutrients</Link></p>
+          <p className="tiny muted">{tr("Solid bar = what you logged. Striped = what’s planned. Targets are configurable estimates, not prescriptions.")} <Link href="/progress">{tr("See all nutrients")}</Link></p>
         </section>
 
-        <section className="stack" aria-label="Shortcuts">
+        <section className="stack" aria-label={tr("Shortcuts")}>
           <div className="journey" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-            <Link href="/grocery"><span className="ic"><Icon name="cart" size={20} /></span><b className="small">Grocery list</b></Link>
-            <Link href="/products"><span className="ic"><Icon name="products" size={20} /></span><b className="small">Food &amp; products</b></Link>
-            <Link href="/nutrients"><span className="ic"><Icon name="shield" size={20} /></span><b className="small">Nutrient guide</b></Link>
-            <Link href="/recipes/new"><span className="ic"><Icon name="plus" size={20} /></span><b className="small">Add a recipe</b></Link>
+            <Link href="/grocery"><span className="ic"><Icon name="cart" size={20} /></span><b className="small">{tr("Grocery list")}</b></Link>
+            <Link href="/products"><span className="ic"><Icon name="products" size={20} /></span><b className="small">{tr("Food & products")}</b></Link>
+            <Link href="/nutrients"><span className="ic"><Icon name="shield" size={20} /></span><b className="small">{tr("Nutrient guide")}</b></Link>
+            <Link href="/recipes/new"><span className="ic"><Icon name="plus" size={20} /></span><b className="small">{tr("Add a recipe")}</b></Link>
           </div>
           <ReviewNote />
         </section>

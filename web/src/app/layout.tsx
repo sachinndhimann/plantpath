@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto } from "next/font/google";
+import { Noto_Sans_Devanagari, Noto_Sans_Gurmukhi, Roboto } from "next/font/google";
 import AppShell from "@/components/AppShell";
 import "./globals.css";
 
 const roboto = Roboto({ weight: ["400", "500", "700"], subsets: ["latin"], variable: "--font-roboto" });
+// Hindi and Punjabi scripts. Not preloaded: the browser fetches them only when a page shows those letters.
+const deva = Noto_Sans_Devanagari({ weight: ["400", "500", "700"], subsets: ["devanagari"], variable: "--font-deva", preload: false });
+const guru = Noto_Sans_Gurmukhi({ weight: ["400", "500", "700"], subsets: ["gurmukhi"], variable: "--font-guru", preload: false });
 
 export const metadata: Metadata = {
   title: { default: "PlantPath", template: "%s · PlantPath" },
@@ -20,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={roboto.variable}>
+    <html lang="en-IN" className={`${roboto.variable} ${deva.variable} ${guru.variable}`}>
       <body><AppShell>{children}</AppShell></body>
     </html>
   );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "./Icon";
 import type { ApiError } from "@/lib/api";
+import { useT } from "@/lib/i18n";
 
 /* ---------------- Callout (safety / info / warning) ---------------- */
 export function Callout({ kind = "info", title, children }: { kind?: "info" | "safety" | "warn" | "danger"; title?: string; children: ReactNode }) {
@@ -41,11 +42,12 @@ export function NutrientBar({ label, value, target, unit, planned, tone, source 
 export function ServingStepper({ value, onChange, min = 1, max = 20, step = 1, label = "servings" }: {
   value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; label?: string;
 }) {
+  const tr = useT();
   return (
-    <div className="stepper" role="group" aria-label={`Adjust ${label}`}>
-      <button type="button" onClick={() => onChange(Math.max(min, +(value - step).toFixed(2)))} disabled={value <= min} aria-label={`Fewer ${label}`}><Icon name="minus" /></button>
-      <output aria-live="polite">{value} <span className="small muted">{label === "servings" ? (value === 1 ? "serving" : "servings") : label}</span></output>
-      <button type="button" onClick={() => onChange(Math.min(max, +(value + step).toFixed(2)))} disabled={value >= max} aria-label={`More ${label}`}><Icon name="plus" /></button>
+    <div className="stepper" role="group" aria-label={`${tr("Adjust")} ${tr(label)}`}>
+      <button type="button" onClick={() => onChange(Math.max(min, +(value - step).toFixed(2)))} disabled={value <= min} aria-label={`${tr("Fewer")} ${tr(label)}`}><Icon name="minus" /></button>
+      <output aria-live="polite" data-cook={tr("Cook")}>{value} <span className="small muted">{tr(label === "servings" ? (value === 1 ? "serving" : "servings") : label)}</span></output>
+      <button type="button" onClick={() => onChange(Math.min(max, +(value + step).toFixed(2)))} disabled={value >= max} aria-label={`${tr("More")} ${tr(label)}`}><Icon name="plus" /></button>
     </div>
   );
 }
@@ -93,12 +95,13 @@ export function LoadingBlock({ rows = 3 }: { rows?: number }) {
 }
 
 export function ErrorState({ error, onRetry }: { error: ApiError | Error; onRetry?: () => void }) {
+  const tr = useT();
   return (
     <div className="empty" role="alert">
       <Icon name="wifi" size={30} />
-      <h3>We couldn&apos;t load this</h3>
+      <h3>{tr("We couldn’t load this")}</h3>
       <p className="muted small">{error.message}</p>
-      {onRetry && <button className="btn secondary" onClick={onRetry}><Icon name="refresh" /> Try again</button>}
+      {onRetry && <button className="btn secondary" onClick={onRetry}><Icon name="refresh" /> {tr("Try again")}</button>}
     </div>
   );
 }
@@ -139,5 +142,6 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
 }
 
 export function ReviewNote() {
-  return <p className="review-banner">Nutrition content is educational and pending review by a qualified nutritionist. Values are estimates.</p>;
+  const tr = useT();
+  return <p className="review-banner">{tr("Nutrition content is educational and pending review by a qualified nutritionist. Values are estimates.")}</p>;
 }
