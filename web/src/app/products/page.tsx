@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useDeferredValue, useEffect, useState } from "react";
 import CityPicker, { useCity } from "@/components/CityPicker";
+import EatingOut from "@/components/EatingOut";
 import Icon from "@/components/Icon";
 import ProductCard from "@/components/ProductCard";
 import { Callout, Empty, ErrorState, LoadingBlock } from "@/components/ui";
@@ -60,6 +61,7 @@ export default function Products() {
         </div>
         <div className="row" style={{ gap: 8 }}>
           <CityPicker />
+          <a className="chip" href="#eatout-h"><Icon name="arrow" size={14} /> Eat out nearby</a>
           {city && <button className="chip" aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable(!onlyAvailable)}><Icon name="check" size={16} /> Hide not delivered here</button>}
           {city && <a className="chip" href={storesUrl(city)} target="_blank" rel="noopener noreferrer">Stores near {shortCity(city)} <Icon name="arrow" size={14} /></a>}
         </div>
@@ -94,6 +96,7 @@ export default function Products() {
           </div>
         </div>
       )}
+      <div style={{ marginTop: 24 }}><EatingOut /></div>
     </div>
   );
 }
