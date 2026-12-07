@@ -91,3 +91,11 @@ export interface PrivacyNotice {
   collect: { what: string; detail: string }[]; why: string[]; notDoing: string[];
   processors: { name: string; role: string }[]; keep: string; rights: string[]; health: string; children: string;
 }
+
+export interface CookNow {
+  slot: Slot; slotLabel: string; yourPlan: Meal | null;
+  have: { id: string; name: string; fromPantry: boolean }[];
+  suggestions: { recipe: RecipeCard; slotMatch: boolean; coverage: number; haveCount: number; needCount: number;
+    missing: { id: string; name: string }[]; canCookNow: boolean }[];
+  staplesAssumed: string;
+}

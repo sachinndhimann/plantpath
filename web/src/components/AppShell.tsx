@@ -16,6 +16,7 @@ const TABS = [
 ];
 const MORE = [
   { href: "/grocery", label: "Grocery & pantry", icon: "cart" },
+  { href: "/cook", label: "What to cook now", icon: "pot" },
   { href: "/make", label: "Make it yourself", icon: "pot" },
   { href: "/nutrients", label: "Nutrient guide", icon: "shield" },
   { href: "/profile", label: "Profile & data", icon: "user" },

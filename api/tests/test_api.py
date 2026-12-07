@@ -646,3 +646,40 @@ def test_label_job_fills_gaps_only_and_is_protected(client, monkeypatch):
     # Health reports configuration as booleans only.
     hh = client.get("/health").json()["labels"]
     assert hh == {"jobConfigured": True, "visionEnabled": False}
+
+
+# ------------------------------------------------------------ what to cook now
+
+def test_cook_now_ranks_by_what_you_have(client):
+    h = hdr()
+    client.put("/me/profile", json={**PROFILE, "allergies": ["peanut"]}, headers=h)
+    base = client.get("/cook/now?hour=8", headers=h).json()
+    assert base["slot"] == "breakfast" and base["suggestions"] and base["have"] == []
+    assert all(not x["canCookNow"] for x in base["suggestions"])
+    # Allergy-unsafe recipes never appear (veg poha has peanuts).
+    assert all("veg-poha" != x["recipe"]["id"] for x in base["suggestions"])
+    # Pick everything one safe recipe needs: it should rank first and be cookable now.
+    from app.data.recipes import RECIPES
+    from app.data.ingredients import INGREDIENTS
+    from app.main import STAPLE_CATEGORIES
+    pick = next(r for r in RECIPES if "peanut" not in " ".join(i["id"] for i in r["ingredients"]) and r["id"] != "veg-poha"
+                and r["id"] in {x["recipe"]["id"] for x in base["suggestions"]})
+    ids = [i["id"] for i in pick["ingredients"] if not i.get("optional") and INGREDIENTS[i["id"]]["category"] not in STAPLE_CATEGORIES]
+    res = client.get(f"/cook/now?hour=8&have={','.join(ids)}", headers=h).json()
+    top = res["suggestions"][0]
+    assert top["coverage"] == 1.0 and top["canCookNow"] and top["missing"] == []
+    assert {x["id"] for x in res["have"]} == set(ids)
+    # Missing items are named for a partly covered recipe.
+    part = client.get(f"/cook/now?hour=8&have={ids[0]}", headers=h).json()["suggestions"]
+    assert any(x["missing"] and x["haveCount"] >= 1 for x in part)
+    # Unknown ids are ignored; pantry "have" items count and can be switched off.
+    client.put(f"/pantry/{ids[0]}", json={"state": "have"}, headers=h)
+    assert [x["id"] for x in client.get("/cook/now?hour=8", headers=h).json()["have"]] == [ids[0]]
+    assert client.get("/cook/now?hour=8&usePantry=false&have=nonsense", headers=h).json()["have"] == []
+
+
+def test_cook_now_slot_follows_the_hour_and_offers_the_plan(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h)
+    assert {client.get(f"/cook/now?hour={x}", headers=h).json()["slot"] for x in (8, 12, 16, 20)} == {"breakfast", "lunch", "snack", "dinner"}

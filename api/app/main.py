@@ -11,7 +11,7 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response
@@ -30,7 +30,7 @@ from .data.recipes import RECIPES
 from .data.staples import GROUPS as STAPLE_GROUPS, STAPLES, STAPLES_BY_ID, CHECKED_AT as STAPLES_CHECKED_AT
 from .grocery import build_grocery
 from .nutrition import add_nutrients, compute_recipe, rounded, scale_nutrients
-from .planner import generate_plan, slots_for, swap_options
+from .planner import QUICK_MAX_MIN, _matches_dislike, generate_plan, slots_for, swap_options
 from .targets import compute_targets
 
 
@@ -870,6 +870,88 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
         "suggestion": suggestion_for(consumed, targets, has_b12, bool(logs)),
         "b12SourceSet": has_b12,
     }
+
+
+# ---------------------------------------------------------------- what to cook now
+
+STAPLE_CATEGORIES = {"Oils & spices", "Other"}  # oil, spices, salt, jaggery: assumed to be in the kitchen
+SLOT_LABEL = {"breakfast": "Breakfast", "lunch": "Lunch", "snack": "Snack", "dinner": "Dinner"}
+
+
+def slot_for_hour(h: int) -> str:
+    return "breakfast" if h < 11 else "lunch" if h < 15 else "snack" if h < 18 else "dinner"
+
+
+def cook_coverage(r: dict, have: set[str]) -> dict:
+    """How much of a recipe's required, non-staple ingredients are on hand (a listed
+    substitute counts, and is named)."""
+    need = [i for i in r["ingredients"] if not i.get("optional")
+            and INGREDIENTS.get(i["id"], {}).get("category") not in STAPLE_CATEGORIES]
+    got, missing = 0, []
+    for i in need:
+        ing = INGREDIENTS.get(i["id"], {})
+        if i["id"] in have:
+            got += 1
+            continue
+        sub = next((x for x in ing.get("subs", []) if x in have), None)
+        if sub:
+            got += 1
+            continue
+        missing.append({"id": i["id"], "name": ing.get("name", i["id"]).split(" (")[0]})
+    return {"total": len(need), "have": got, "missing": missing,
+            "coverage": round(got / len(need), 2) if need else 1.0}
+
+
+@router.get("/cook/now")
+def cook_now(hour: Optional[int] = Query(None, ge=0, le=23), have: str = "", use_pantry: bool = Query(True, alias="usePantry"),
+             u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """What could I eat or cook right now? `have` is a comma list of ingredient ids the person picked;
+    pantry items they've marked "have" or "purchased" are added unless usePantry=false."""
+    if hour is None:  # India time when the client doesn't say
+        hour = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).hour
+    slot = slot_for_hour(hour)
+    picked = {x for x in have.split(",") if x in INGREDIENTS}
+    pantry_have = set()
+    if use_pantry:
+        pantry_have = {p.ingredient_id for p in s.exec(select(db.Pantry).where(db.Pantry.user_id == u.id)).all()
+                       if p.state in ("have", "purchased") and p.ingredient_id in INGREDIENTS}
+    on_hand = picked | pantry_have
+    prof = profile_of(u)
+    allergies, dislikes = set(prof.get("allergies", [])), prof.get("dislikes", [])
+    quick = prof.get("cookTime") == "quick"
+    recipes = all_recipes(s, u.id)
+    by_id = {r["id"]: r for r in recipes}
+    states = recipe_states(s, u.id)
+
+    # 1) Something already planned for today at this time of day
+    plan_meal = None
+    today_s = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date().isoformat()
+    for m in s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date == today_s).order_by(db.Meal.id)).all():
+        if m.status == "planned" and m.slot == slot and m.recipe_id in by_id:
+            plan_meal = meal_out(m, by_id, states, list(allergies))
+            break
+
+    ranked = []
+    for r in recipes:
+        info = compute_recipe(r, None, (states.get(r["id"]).subs if states.get(r["id"]) else None), list(allergies))
+        if set(info["allergens"]) & allergies or _matches_dislike(r, dislikes):
+            continue
+        cov = cook_coverage(r, on_hand)
+        mins = r["prepMin"] + r["cookMin"]
+        score = cov["coverage"] * 10 + (2 if slot in r["slots"] else 0) + (1 if quick and mins <= QUICK_MAX_MIN else 0) \
+            + min(info["perServing"].get("protein", 0), 30) / 100
+        ranked.append((score, r, info, cov))
+    ranked.sort(key=lambda x: -x[0])
+    out = []
+    for _, r, info, cov in ranked[:8]:
+        st = states.get(r["id"])
+        out.append({"recipe": recipe_card(r, info, st), "slotMatch": slot in r["slots"],
+                    "coverage": cov["coverage"], "haveCount": cov["have"], "needCount": cov["total"],
+                    "missing": cov["missing"], "canCookNow": bool(on_hand) and not cov["missing"]})
+    return {"slot": slot, "slotLabel": SLOT_LABEL[slot], "yourPlan": plan_meal,
+            "have": [{"id": i, "name": INGREDIENTS[i]["name"].split(" (")[0], "fromPantry": i in pantry_have and i not in picked}
+                     for i in sorted(on_hand, key=lambda x: INGREDIENTS[x]["name"])],
+            "suggestions": out, "staplesAssumed": "Oil, spices, salt and jaggery are assumed to be in your kitchen."}
 
 
 # ---------------------------------------------------------------- grocery & pantry
