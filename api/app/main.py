@@ -1,0 +1,1033 @@
+"""PlantPath API.
+
+Identity: until accounts are added, each device sends an anonymous
+`X-User-Id` (random UUID kept on the device). Replace with real auth before
+launch.
+"""
+from __future__ import annotations
+
+import os
+import re
+import uuid
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
+from typing import Literal, Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlmodel import Session, delete, select
+
+from . import db
+from .data.ingredients import INGREDIENTS
+from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
+from .data.products import PENDING_VERIFICATION, PRODUCTS, PRODUCTS_BY_ID
+from .data.recipes import RECIPES
+from .grocery import build_grocery
+from .nutrition import add_nutrients, compute_recipe, rounded, scale_nutrients
+from .planner import generate_plan, slots_for, swap_options
+from .targets import compute_targets
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db.init_db()
+    yield
+
+
+app = FastAPI(title="PlantPath API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_methods=["*"], allow_headers=["*"],
+)
+
+ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+Slot = Literal["breakfast", "lunch", "snack", "dinner"]
+
+
+# ---------------------------------------------------------------- helpers
+
+def current_user(x_user_id: str = Header(...), s: Session = Depends(db.get_session)) -> db.User:
+    if not ID_RE.match(x_user_id):
+        raise HTTPException(400, "Invalid X-User-Id")
+    u = s.get(db.User, x_user_id)
+    if not u:
+        u = db.User(id=x_user_id)
+        s.add(u)
+        s.commit()
+        s.refresh(u)
+    return u
+
+
+def parse_date(d: str) -> date:
+    try:
+        return date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(400, "Dates must be YYYY-MM-DD")
+
+
+def all_recipes(s: Session, user_id: str) -> list[dict]:
+    own = s.exec(select(db.UserRecipe).where(db.UserRecipe.user_id == user_id)).all()
+    return RECIPES + [r.data for r in own]
+
+
+def recipe_or_404(s: Session, user_id: str, rid: str) -> dict:
+    r = next((x for x in all_recipes(s, user_id) if x["id"] == rid), None)
+    if not r:
+        raise HTTPException(404, "Recipe not found")
+    return r
+
+
+def recipe_states(s: Session, user_id: str) -> dict[str, db.RecipeState]:
+    return {x.recipe_id: x for x in s.exec(select(db.RecipeState).where(db.RecipeState.user_id == user_id)).all()}
+
+
+def get_state(s: Session, user_id: str, rid: str) -> db.RecipeState:
+    st = s.get(db.RecipeState, (user_id, rid))
+    if not st:
+        st = db.RecipeState(user_id=user_id, recipe_id=rid, subs={})
+        s.add(st)
+    return st
+
+
+def recipe_card(r: dict, info: dict, st: Optional[db.RecipeState]) -> dict:
+    return {
+        "id": r["id"], "title": r["title"], "art": r["art"], "hue": r["hue"], "cuisine": r["cuisine"],
+        "slots": r["slots"], "tags": r["tags"], "minutes": r["prepMin"] + r["cookMin"],
+        "difficulty": r["difficulty"], "perServing": info["perServing"], "costPerServing": info["costPerServing"],
+        "allergens": info["allergens"], "allergyConflicts": info["allergyConflicts"],
+        "incomplete": info["incomplete"], "confidence": info["confidence"],
+        "saved": bool(st and st.saved), "rating": st.rating if st else None,
+        "userCreated": bool(r.get("userCreated")),
+    }
+
+
+def profile_of(u: db.User) -> dict:
+    return u.profile or {}
+
+
+def meal_out(m: db.Meal, recipes_by_id: dict, states: dict, allergies: list[str]) -> dict:
+    r = recipes_by_id.get(m.recipe_id or "")
+    out = {"id": m.id, "date": m.date, "slot": m.slot, "recipeId": m.recipe_id, "servings": m.servings,
+           "status": m.status, "portion": m.portion, "swapReason": m.swap_reason, "recipe": None}
+    if r:
+        st = states.get(r["id"])
+        info = compute_recipe(r, None, st.subs if st else None, allergies)
+        out["recipe"] = recipe_card(r, info, st)
+    return out
+
+
+# ---------------------------------------------------------------- catalogue
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/catalog/ingredients")
+def ingredients():
+    return sorted(INGREDIENTS.values(), key=lambda i: i["name"])
+
+
+@app.get("/nutrients")
+def nutrients():
+    return {"meta": NUTRIENTS, "education": EDUCATION, "references": REFERENCES, "safetyNote": SAFETY_NOTE}
+
+
+# ---------------------------------------------------------------- profile
+
+class ProfileIn(BaseModel):
+    name: str = Field("", max_length=40)
+    diet: Literal["omnivore", "vegetarian", "eggetarian", "vegan", "flexitarian", "custom"]
+    pace: Literal["explore", "replace", "gradual", "full", "maintain"]
+    goals: list[Literal["muscle", "fatloss", "maintain", "nutrition", "consistency"]] = []
+    ageRange: Literal["18-29", "30-44", "45-59", "60+"] = "30-44"
+    refGroup: Literal["woman", "man"] = "woman"
+    heightCm: Optional[float] = Field(None, gt=90, lt=250)
+    weightKg: Optional[float] = Field(None, gt=25, lt=300)
+    activity: Literal["low", "moderate", "high"] = "moderate"
+    mealsPerDay: Literal[3, 4] = 3
+    cookTime: Literal["quick", "normal", "relaxed"] = "normal"
+    weeklyBudget: int = Field(1200, ge=0, le=100000)
+    household: int = Field(1, ge=1, le=12)
+    cuisines: list[str] = []
+    dislikes: list[str] = []
+    allergies: list[Literal["peanut", "soy", "gluten", "tree-nut", "sesame", "mustard"]] = []
+    iodizedSalt: Literal["yes", "no", "unsure"] = "unsure"
+    consent: bool
+
+
+@app.get("/me")
+def me(u: db.User = Depends(current_user)):
+    return {"id": u.id, "profile": u.profile, "settings": u.settings or {}, "planStart": u.plan_start,
+            "planAcceptedAt": u.plan_accepted_at, "createdAt": u.created_at}
+
+
+@app.put("/me/profile")
+def put_profile(body: ProfileIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not body.consent:
+        raise HTTPException(400, "Consent is needed to store your profile")
+    data = body.model_dump(exclude={"consent"})
+    data["consentAt"] = (u.profile or {}).get("consentAt") or db.now_iso()
+    u.profile = data
+    s.add(u)
+    s.commit()
+    return {"profile": u.profile}
+
+
+class SettingsIn(BaseModel):
+    notifications: Optional[bool] = None
+    weightTracking: Optional[bool] = None
+    remindersTime: Optional[str] = None
+
+
+@app.put("/me/settings")
+def put_settings(body: SettingsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    u.settings = {**(u.settings or {}), **body.model_dump(exclude_none=True)}
+    s.add(u)
+    s.commit()
+    return u.settings
+
+
+@app.get("/me/targets")
+def get_targets(u: db.User = Depends(current_user)):
+    return compute_targets(u.profile, u.target_overrides)
+
+
+class TargetsIn(BaseModel):
+    overrides: dict[str, Optional[float]]
+
+
+@app.put("/me/targets")
+def put_targets(body: TargetsIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    u.target_overrides = {k: v for k, v in body.overrides.items() if k in NUTRIENTS and v}
+    s.add(u)
+    s.commit()
+    return compute_targets(u.profile, u.target_overrides)
+
+
+@app.get("/me/export")
+def export(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    out = {"user": u.model_dump(), "exportedAt": db.now_iso()}
+    for t in db.USER_TABLES:
+        out[t.__tablename__] = [x.model_dump() for x in s.exec(select(t).where(t.user_id == u.id)).all()]
+    return out
+
+
+@app.delete("/me")
+def delete_me(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    for t in db.USER_TABLES:
+        s.exec(delete(t).where(t.user_id == u.id))
+    s.delete(u)
+    s.commit()
+    return {"deleted": True}
+
+
+# ---------------------------------------------------------------- recipes
+
+@app.get("/recipes")
+def list_recipes(q: str = "", slot: Optional[Slot] = None, tag: str = "", cuisine: str = "",
+                 maxMin: Optional[int] = None, saved: bool = False,
+                 u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    states = recipe_states(s, u.id)
+    allergies = profile_of(u).get("allergies", [])
+    out = []
+    ql = q.strip().lower()
+    for r in all_recipes(s, u.id):
+        st = states.get(r["id"])
+        if slot and slot not in r["slots"]:
+            continue
+        if tag and tag not in r["tags"]:
+            continue
+        if cuisine and cuisine != r["cuisine"]:
+            continue
+        if maxMin and r["prepMin"] + r["cookMin"] > maxMin:
+            continue
+        if saved and not (st and st.saved):
+            continue
+        if ql:
+            names = " ".join(INGREDIENTS.get(i["id"], {}).get("name", i["id"]) for i in r["ingredients"])
+            if ql not in (r["title"] + " " + r["cuisine"] + " " + " ".join(r["tags"]) + " " + names).lower():
+                continue
+        out.append(recipe_card(r, compute_recipe(r, None, st.subs if st else None, allergies), st))
+    return out
+
+
+@app.get("/recipes/{rid}")
+def recipe_detail(rid: str, servings: Optional[float] = Query(None, gt=0, le=50),
+                  u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    r = recipe_or_404(s, u.id, rid)
+    st = s.get(db.RecipeState, (u.id, rid))
+    info = compute_recipe(r, servings, st.subs if st else None, profile_of(u).get("allergies", []))
+    pantry = {p.ingredient_id: p.state for p in s.exec(select(db.Pantry).where(db.Pantry.user_id == u.id)).all()}
+    for row in info["ingredients"]:
+        row["pantry"] = pantry.get(row["id"])
+    return {**r, **info, "baseServings": r["servings"], "saved": bool(st and st.saved),
+            "rating": st.rating if st else None, "cooked": st.cooked if st else 0,
+            "subsApplied": (st.subs if st else {})}
+
+
+class SubIn(BaseModel):
+    original: str
+    replacement: Optional[str] = None
+
+
+@app.put("/recipes/{rid}/subs")
+def set_sub(rid: str, body: SubIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    r = recipe_or_404(s, u.id, rid)
+    if body.original not in {i["id"] for i in r["ingredients"]}:
+        raise HTTPException(400, "Ingredient not in recipe")
+    if body.replacement and body.replacement not in INGREDIENTS.get(body.original, {}).get("subs", []):
+        raise HTTPException(400, "Not an allowed substitute")
+    st = get_state(s, u.id, rid)
+    subs = dict(st.subs or {})
+    if body.replacement and body.replacement != body.original:
+        subs[body.original] = body.replacement
+    else:
+        subs.pop(body.original, None)
+    st.subs = subs
+    s.add(st)
+    s.commit()
+    return {"subs": subs}
+
+
+class StateIn(BaseModel):
+    saved: Optional[bool] = None
+    rating: Optional[int] = Field(None, ge=1, le=5)
+    cooked: Optional[bool] = None
+
+
+@app.put("/recipes/{rid}/state")
+def set_state(rid: str, body: StateIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    recipe_or_404(s, u.id, rid)
+    st = get_state(s, u.id, rid)
+    if body.saved is not None:
+        st.saved = body.saved
+    if body.rating is not None:
+        st.rating = body.rating
+    if body.cooked:
+        st.cooked += 1
+    s.add(st)
+    s.commit()
+    return {"saved": st.saved, "rating": st.rating, "cooked": st.cooked}
+
+
+class RecipeIngIn(BaseModel):
+    id: str
+    amount: float = Field(gt=0, le=10000)
+    optional: bool = False
+
+
+class RecipeIn(BaseModel):
+    title: str = Field(min_length=2, max_length=80)
+    cuisine: str = "Home-style"
+    slots: list[Slot] = Field(min_length=1)
+    tags: list[str] = []
+    servings: int = Field(2, ge=1, le=20)
+    prepMin: int = Field(10, ge=0, le=600)
+    cookMin: int = Field(20, ge=0, le=600)
+    difficulty: Literal["Easy", "Medium", "Involved"] = "Easy"
+    equipment: list[str] = []
+    ingredients: list[RecipeIngIn] = Field(min_length=1)
+    steps: list[str] = Field(min_length=1)
+    source: str = "Your recipe"
+
+
+def _recipe_data(rid: str, body: RecipeIn) -> dict:
+    for i in body.ingredients:
+        if i.id not in INGREDIENTS:
+            raise HTTPException(400, f"Unknown ingredient {i.id}")
+    d = body.model_dump()
+    d.update(id=rid, art="bowl", hue="#C9A86A", userCreated=True,
+             steps=[{"text": t} for t in body.steps if t.strip()])
+    return d
+
+
+@app.post("/recipes")
+def create_recipe(body: RecipeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    rid = "u-" + uuid.uuid4().hex[:10]
+    s.add(db.UserRecipe(id=rid, user_id=u.id, data=_recipe_data(rid, body)))
+    s.commit()
+    return {"id": rid}
+
+
+@app.put("/recipes/{rid}")
+def update_recipe(rid: str, body: RecipeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    row = s.get(db.UserRecipe, rid)
+    if not row or row.user_id != u.id:
+        raise HTTPException(403, "You can only edit your own recipes. Duplicate this one to edit it.")
+    row.data = _recipe_data(rid, body)
+    s.add(row)
+    s.commit()
+    return {"id": rid}
+
+
+@app.post("/recipes/{rid}/duplicate")
+def duplicate_recipe(rid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    r = recipe_or_404(s, u.id, rid)
+    nid = "u-" + uuid.uuid4().hex[:10]
+    data = {**r, "id": nid, "title": f"{r['title']} (my version)", "userCreated": True,
+            "source": f"Adapted from {r['source']}"}
+    s.add(db.UserRecipe(id=nid, user_id=u.id, data=data))
+    s.commit()
+    return {"id": nid}
+
+
+class AddGroceryIn(BaseModel):
+    servings: float = Field(gt=0, le=50)
+
+
+@app.post("/recipes/{rid}/grocery")
+def recipe_to_grocery(rid: str, body: AddGroceryIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """Add ingredients the user doesn't already have to the grocery list."""
+    r = recipe_or_404(s, u.id, rid)
+    st = s.get(db.RecipeState, (u.id, rid))
+    info = compute_recipe(r, body.servings, st.subs if st else None)
+    pantry = {p.ingredient_id: p.state for p in s.exec(select(db.Pantry).where(db.Pantry.user_id == u.id)).all()}
+    added = []
+    for row in info["ingredients"]:
+        if row["optional"] or pantry.get(row["id"]) == "have" or row["id"] not in INGREDIENTS:
+            continue
+        s.add(db.CustomItem(user_id=u.id, name=row["name"], ingredient_id=row["id"], amount=row["amount"],
+                            from_recipe=r["title"]))
+        added.append(row["name"])
+    s.commit()
+    return {"added": added}
+
+
+class ReportIn(BaseModel):
+    kind: Literal["recipe", "product", "nutrient"]
+    targetId: str = Field(max_length=80)
+    text: str = Field(min_length=3, max_length=1000)
+
+
+@app.post("/reports")
+def report(body: ReportIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    s.add(db.Report(user_id=u.id, kind=body.kind, target_id=body.targetId, text=body.text))
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- plan
+
+def _plan_meals(s: Session, u: db.User) -> list[db.Meal]:
+    if not u.plan_start:
+        return []
+    start = parse_date(u.plan_start)
+    end = (start + timedelta(days=6)).isoformat()
+    return list(s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date >= u.plan_start,
+                                             db.Meal.date <= end).order_by(db.Meal.date, db.Meal.id)).all())
+
+
+class GenerateIn(BaseModel):
+    start: str
+    keepLogged: bool = True
+
+
+@app.post("/plan/generate")
+def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not u.profile:
+        raise HTTPException(400, "Complete onboarding first")
+    start = parse_date(body.start)
+    end = (start + timedelta(days=6)).isoformat()
+    existing = s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date >= start.isoformat(),
+                                            db.Meal.date <= end)).all()
+    logged = {(m.date, m.slot) for m in existing if m.status != "planned"} if body.keepLogged else set()
+    for m in existing:
+        if (m.date, m.slot) not in logged:
+            s.delete(m)
+    seed = f"{u.id}:{start.isoformat()}:{len(existing)}"
+    for m in generate_plan(u.profile, all_recipes(s, u.id), start, seed):
+        if (m["date"], m["slot"]) in logged:
+            continue
+        s.add(db.Meal(user_id=u.id, date=m["date"], slot=m["slot"], recipe_id=m["recipeId"],
+                      servings=m["servings"], status="planned", portion=1))
+    u.plan_start = start.isoformat()
+    u.plan_accepted_at = None
+    s.add(u)
+    s.commit()
+    return get_plan(u, s)
+
+
+@app.get("/plan")
+def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    meals = _plan_meals(s, u)
+    recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
+    states = recipe_states(s, u.id)
+    allergies = profile_of(u).get("allergies", [])
+    out = [meal_out(m, recipes_by_id, states, allergies) for m in meals]
+    days: dict[str, dict] = {}
+    week_cost = 0.0
+    for m in out:
+        d = days.setdefault(m["date"], {"date": m["date"], "planned": {}, "cost": 0.0})
+        if m["recipe"] and m["status"] != "skipped":
+            d["planned"] = add_nutrients(d["planned"], scale_nutrients(m["recipe"]["perServing"], m["portion"]))
+            cost = m["recipe"]["costPerServing"] * m["servings"]
+            d["cost"] += cost
+            week_cost += cost
+    for d in days.values():
+        d["planned"] = rounded(d["planned"])
+        d["cost"] = round(d["cost"])
+    p = profile_of(u)
+    return {"start": u.plan_start, "acceptedAt": u.plan_accepted_at, "meals": out,
+            "days": list(days.values()), "weekCost": round(week_cost),
+            "weeklyBudget": (p.get("weeklyBudget") or 0) * max(1, p.get("household", 1)),
+            "household": p.get("household", 1), "slots": slots_for(p) if p else []}
+
+
+@app.post("/plan/accept")
+def plan_accept(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    u.plan_accepted_at = db.now_iso()
+    s.add(u)
+    s.commit()
+    return {"acceptedAt": u.plan_accepted_at}
+
+
+def _meal_or_404(s: Session, u: db.User, mid: int) -> db.Meal:
+    m = s.get(db.Meal, mid)
+    if not m or m.user_id != u.id:
+        raise HTTPException(404, "Meal not found")
+    return m
+
+
+@app.get("/plan/meals/{mid}/swaps")
+def meal_swaps(mid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    m = _meal_or_404(s, u, mid)
+    return swap_options(all_recipes(s, u.id), profile_of(u), m.slot, m.recipe_id)
+
+
+class SwapIn(BaseModel):
+    recipeId: Optional[str] = None  # None = "I'll have my own meal"
+    reason: str = Field("", max_length=80)
+
+
+@app.post("/plan/meals/{mid}/swap")
+def meal_swap(mid: int, body: SwapIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    m = _meal_or_404(s, u, mid)
+    if body.recipeId:
+        recipe_or_404(s, u.id, body.recipeId)
+        if not m.servings:
+            m.servings = profile_of(u).get("household", 1)
+    m.recipe_id = body.recipeId
+    m.swap_reason = body.reason or None
+    m.status, m.portion = "planned", 1
+    _clear_meal_log(s, u, m)
+    s.add(m)
+    s.commit()
+    return {"ok": True}
+
+
+class MealPatch(BaseModel):
+    servings: Optional[float] = Field(None, gt=0, le=20)
+    recipeId: Optional[str] = None
+    date: Optional[str] = None
+    slot: Optional[Slot] = None
+
+
+@app.patch("/plan/meals/{mid}")
+def meal_patch(mid: int, body: MealPatch, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    m = _meal_or_404(s, u, mid)
+    if body.servings is not None:
+        m.servings = body.servings
+    s.add(m)
+    s.commit()
+    return {"ok": True}
+
+
+class AddToPlanIn(BaseModel):
+    recipeId: str
+    date: str
+    slot: Slot
+    servings: float = Field(1, gt=0, le=20)
+
+
+@app.post("/plan/add")
+def plan_add(body: AddToPlanIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    recipe_or_404(s, u.id, body.recipeId)
+    parse_date(body.date)
+    m = s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date == body.date,
+                                     db.Meal.slot == body.slot)).first()
+    if m:
+        _clear_meal_log(s, u, m)
+        m.recipe_id, m.servings, m.status, m.portion, m.swap_reason = body.recipeId, body.servings, "planned", 1, "Chosen from recipes"
+    else:
+        m = db.Meal(user_id=u.id, date=body.date, slot=body.slot, recipe_id=body.recipeId, servings=body.servings)
+    s.add(m)
+    s.commit()
+    return {"id": m.id}
+
+
+def _clear_meal_log(s: Session, u: db.User, m: db.Meal) -> None:
+    if m.id is None:
+        return
+    for lg in s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.meal_id == m.id)).all():
+        s.delete(lg)
+
+
+class MealLogIn(BaseModel):
+    status: Literal["eaten", "partial", "skipped", "planned"]
+    portion: Optional[float] = Field(None, gt=0, le=5)
+
+
+@app.post("/plan/meals/{mid}/log")
+def meal_log(mid: int, body: MealLogIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """Record what was actually eaten. Consumed nutrition comes from this log, not the plan."""
+    m = _meal_or_404(s, u, mid)
+    _clear_meal_log(s, u, m)
+    m.status = body.status
+    m.portion = body.portion or (0.5 if body.status == "partial" else 1)
+    if body.status in ("eaten", "partial") and m.recipe_id:
+        r = recipe_or_404(s, u.id, m.recipe_id)
+        st = s.get(db.RecipeState, (u.id, r["id"]))
+        per = compute_recipe(r, None, st.subs if st else None)["perServing"]
+        s.add(db.Log(user_id=u.id, date=m.date, slot=m.slot, meal_id=m.id, recipe_id=r["id"], label=r["title"],
+                     portion=m.portion, plant=True, nutrients=rounded(scale_nutrients(per, m.portion)),
+                     source="Food table estimate"))
+    s.add(m)
+    s.commit()
+    return {"ok": True}
+
+
+class FreeLogIn(BaseModel):
+    date: str
+    slot: Slot
+    recipeId: Optional[str] = None
+    label: str = Field("", max_length=80)
+    portion: float = Field(1, gt=0, le=5)
+    plant: bool = True
+    nutrients: dict[str, float] = {}
+    mealId: Optional[int] = None  # logging "ate something else" for a planned meal
+
+
+@app.post("/logs")
+def add_log(body: FreeLogIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    parse_date(body.date)
+    if body.recipeId:
+        r = recipe_or_404(s, u.id, body.recipeId)
+        per = compute_recipe(r)["perServing"]
+        nutrients, label, source, plant = rounded(scale_nutrients(per, body.portion)), r["title"], "Food table estimate", True
+    else:
+        if not body.label.strip():
+            raise HTTPException(400, "Give the food a name")
+        nutrients = {k: v for k, v in body.nutrients.items() if k in NUTRIENTS and v >= 0}
+        label, source, plant = body.label.strip(), "User entry", body.plant
+    if body.mealId:
+        m = _meal_or_404(s, u, body.mealId)
+        _clear_meal_log(s, u, m)
+        m.status, m.portion = "other", body.portion
+        s.add(m)
+        s.commit()
+    lg = db.Log(user_id=u.id, date=body.date, slot=body.slot, meal_id=body.mealId, recipe_id=body.recipeId,
+                label=label, portion=body.portion, plant=plant, nutrients=nutrients, source=source)
+    s.add(lg)
+    s.commit()
+    return {"id": lg.id}
+
+
+@app.delete("/logs/{lid}")
+def delete_log(lid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    lg = s.get(db.Log, lid)
+    if not lg or lg.user_id != u.id:
+        raise HTTPException(404, "Log not found")
+    if lg.meal_id:
+        m = s.get(db.Meal, lg.meal_id)
+        if m:
+            m.status, m.portion = "planned", 1
+            s.add(m)
+    s.delete(lg)
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- today
+
+def _has_b12_source(s: Session, u: db.User) -> bool:
+    sup = s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id, db.Supplement.nutrient == "b12",
+                                             db.Supplement.stop_date == None)).first()  # noqa: E711
+    return sup is not None
+
+
+def suggestion_for(consumed: dict, targets: dict, has_b12: bool, logged_any: bool) -> dict:
+    """One practical, supportive suggestion. Deterministic rules, educational only."""
+    def pct(code):
+        t = targets.get(code, {}).get("value") or 0
+        return (consumed.get(code, 0) / t) if t else 1
+
+    if not has_b12 and pct("b12") < 0.5:
+        return {"nutrient": "b12", "text": "Set up a reliable B12 source: fortified foods or a supplement you already take. You can log it in a minute."}
+    if not logged_any:
+        return {"nutrient": None, "text": "Log your first meal today and your nutrition summary will fill in."}
+    if pct("protein") < 0.7:
+        return {"nutrient": "protein", "text": "Protein looks lighter than your estimate today. Roasted chana chaat or a bowl of dal is an easy add."}
+    if pct("iron") < 0.6:
+        return {"nutrient": "iron", "text": "Pair dal, chana or greens with lemon or tomato, and keep tea away from those meals to help iron absorption."}
+    if pct("calcium") < 0.6:
+        return {"nutrient": "calcium", "text": "Ragi, calcium-set tofu or fortified soy curd can help with calcium."}
+    if pct("ala") < 0.5:
+        return {"nutrient": "ala", "text": "A spoon of ground flax on oats or in roti dough adds omega-3 ALA."}
+    return {"nutrient": None, "text": "Nicely balanced day. Keep the same rhythm tomorrow."}
+
+
+@app.get("/today")
+def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    parse_date(d)
+    recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
+    states = recipe_states(s, u.id)
+    allergies = profile_of(u).get("allergies", [])
+    meals = [meal_out(m, recipes_by_id, states, allergies) for m in s.exec(
+        select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date == d).order_by(db.Meal.id)).all()]
+    order = {"breakfast": 0, "lunch": 1, "snack": 2, "dinner": 3}
+    meals.sort(key=lambda m: order[m["slot"]])
+    logs = s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.date == d)).all()
+    consumed: dict = {}
+    for lg in logs:
+        consumed = add_nutrients(consumed, lg.nutrients)
+    planned: dict = {}
+    for m in meals:
+        if m["recipe"] and m["status"] != "skipped":
+            planned = add_nutrients(planned, m["recipe"]["perServing"])
+    targets = compute_targets(u.profile, u.target_overrides)
+    logged = [m for m in meals if m["status"] != "planned"]
+    has_b12 = _has_b12_source(s, u)
+    next_meal = next((m for m in meals if m["status"] == "planned"), None)
+    return {
+        "date": d, "meals": meals,
+        "logs": [{"id": lg.id, "slot": lg.slot, "label": lg.label, "portion": lg.portion, "mealId": lg.meal_id,
+                  "nutrients": lg.nutrients, "source": lg.source, "plant": lg.plant} for lg in logs],
+        "consumed": rounded(consumed), "planned": rounded(planned), "targets": targets,
+        "nextMealId": next_meal["id"] if next_meal else None,
+        "recap": {"logged": len(logged), "planned": len(meals),
+                  "text": f"You logged {len(logged)} of {len(meals)} planned meals." if meals else "No meals planned for this day yet."},
+        "suggestion": suggestion_for(consumed, targets, has_b12, bool(logs)),
+        "b12SourceSet": has_b12,
+    }
+
+
+# ---------------------------------------------------------------- grocery & pantry
+
+def _grocery(s: Session, u: db.User) -> dict:
+    today_s = date.today().isoformat()
+    meals = [{"recipeId": m.recipe_id, "status": m.status, "servings": m.servings}
+             for m in _plan_meals(s, u) if m.date >= today_s or m.status == "planned"]
+    recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
+    subs = {k: v.subs for k, v in recipe_states(s, u.id).items() if v.subs}
+    pantry = {p.ingredient_id: p.state for p in s.exec(select(db.Pantry).where(db.Pantry.user_id == u.id)).all()}
+    g = build_grocery(meals, recipes_by_id, subs, pantry)
+    customs = s.exec(select(db.CustomItem).where(db.CustomItem.user_id == u.id)).all()
+    # Merge ingredient-linked extras (from "add missing to grocery") into the list
+    by_id = {it["ingredientId"]: it for grp in g["groups"] for it in grp["items"]}
+    free = []
+    for c in customs:
+        if c.ingredient_id and c.ingredient_id in INGREDIENTS:
+            it = by_id.get(c.ingredient_id)
+            if it:
+                it["amount"] += round(c.amount or 0)
+                if c.from_recipe and c.from_recipe not in it["recipes"]:
+                    it["recipes"].append(c.from_recipe)
+            else:
+                ing = INGREDIENTS[c.ingredient_id]
+                it = {"ingredientId": ing["id"], "name": ing["name"], "unit": ing["unit"], "amount": round(c.amount or 0),
+                      "category": ing["category"], "optionalOnly": False, "recipes": [c.from_recipe] if c.from_recipe else [],
+                      "cost": round(ing["pricePerKg"] * (c.amount or 0) / 1000), "state": pantry.get(ing["id"], "need")}
+                by_id[ing["id"]] = it
+                grp = next((x for x in g["groups"] if x["category"] == ing["category"]), None)
+                if not grp:
+                    grp = {"category": ing["category"], "items": []}
+                    g["groups"].append(grp)
+                grp["items"].append(it)
+        else:
+            free.append({"id": c.id, "name": c.name, "qty": c.qty, "done": c.done})
+    g["custom"] = free
+    return g
+
+
+@app.get("/grocery")
+def grocery(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    return _grocery(s, u)
+
+
+def _fmt(amount: float, unit: str) -> str:
+    if unit == "g":
+        return f"{amount / 1000:.2g} kg".replace(".0 ", " ") if amount >= 1000 else f"{round(amount)} g"
+    return f"{amount / 1000:.2g} L" if amount >= 1000 else f"{round(amount)} ml"
+
+
+@app.get("/grocery/text")
+def grocery_text(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    g = _grocery(s, u)
+    lines = ["PlantPath grocery list", ""]
+    for grp in g["groups"]:
+        need = [it for it in grp["items"] if it["state"] in ("need", "optional")]
+        if need:
+            lines.append(grp["category"])
+            lines += [f"- {it['name']}: {_fmt(it['amount'], it['unit'])}" + (" (optional)" if it["state"] == "optional" else "") for it in need]
+            lines.append("")
+    if g["custom"]:
+        lines.append("Other")
+        lines += [f"- {c['name']}" + (f": {c['qty']}" if c["qty"] else "") for c in g["custom"] if not c["done"]]
+    return {"text": "\n".join(lines).strip()}
+
+
+class PantryIn(BaseModel):
+    state: Literal["have", "need", "purchased", "optional"]
+
+
+@app.put("/pantry/{iid}")
+def set_pantry(iid: str, body: PantryIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if iid not in INGREDIENTS:
+        raise HTTPException(404, "Unknown ingredient")
+    p = s.get(db.Pantry, (u.id, iid)) or db.Pantry(user_id=u.id, ingredient_id=iid)
+    p.state = body.state
+    s.add(p)
+    s.commit()
+    return {"state": p.state}
+
+
+class CustomIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    qty: str = Field("", max_length=30)
+
+
+@app.post("/grocery/custom")
+def add_custom(body: CustomIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    c = db.CustomItem(user_id=u.id, name=body.name.strip(), qty=body.qty.strip())
+    s.add(c)
+    s.commit()
+    return {"id": c.id}
+
+
+class CustomPatch(BaseModel):
+    done: bool
+
+
+@app.patch("/grocery/custom/{cid}")
+def patch_custom(cid: int, body: CustomPatch, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    c = s.get(db.CustomItem, cid)
+    if not c or c.user_id != u.id:
+        raise HTTPException(404, "Item not found")
+    c.done = body.done
+    s.add(c)
+    s.commit()
+    return {"ok": True}
+
+
+@app.delete("/grocery/custom/{cid}")
+def delete_custom(cid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    c = s.get(db.CustomItem, cid)
+    if not c or c.user_id != u.id:
+        raise HTTPException(404, "Item not found")
+    s.delete(c)
+    s.commit()
+    return {"ok": True}
+
+
+@app.post("/grocery/clear-extras")
+def clear_extras(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    s.exec(delete(db.CustomItem).where(db.CustomItem.user_id == u.id, db.CustomItem.ingredient_id != None))  # noqa: E711
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- products
+
+def product_out(p: dict, saved: set[str]) -> dict:
+    prot = p["per100"].get("protein")
+    unit_factor = p["packSize"] / 100 if p["packUnit"] != "tablets" else None
+    protein_per_100rs = round(prot * unit_factor / p["price"] * 100, 1) if prot and unit_factor else None
+    serving_protein = round(prot * p["servingSize"] / 100, 1) if prot else None
+    return {**p, "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
+
+
+@app.get("/products")
+def products(category: str = "", q: str = "", sort: Literal["featured", "protein-value", "price", "protein"] = "featured",
+             u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
+    out = [product_out(p, saved) for p in PRODUCTS
+           if (not category or p["category"] == category)
+           and (not q or q.lower() in (p["brand"] + " " + p["name"] + " " + p["ingredients"]).lower())]
+    if sort == "protein-value":
+        out.sort(key=lambda p: -(p["proteinPer100Rs"] or -1))
+    elif sort == "price":
+        out.sort(key=lambda p: p["price"])
+    elif sort == "protein":
+        out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
+    return {"products": out, "pendingVerification": PENDING_VERIFICATION,
+            "categories": ["Plant proteins", "Dairy alternatives", "Meat alternatives", "Snacks", "Supplements"]}
+
+
+@app.get("/products/{pid}")
+def product_detail(pid: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    p = PRODUCTS_BY_ID.get(pid)
+    if not p:
+        raise HTTPException(404, "Product not found")
+    saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
+    recipes = []
+    if p.get("usedIn"):
+        recipes = [{"id": r["id"], "title": r["title"], "art": r["art"], "hue": r["hue"]}
+                   for r in all_recipes(s, u.id) if any(i["id"] == p["usedIn"] for i in r["ingredients"])]
+    allergies = profile_of(u).get("allergies", [])
+    words = {"soy": "soy", "peanut": "peanut", "gluten": "gluten", "tree-nut": "tree nut", "sesame": "sesame", "mustard": "mustard"}
+    text = (p["allergens"] + " " + p["ingredients"]).lower()
+    conflicts = [a for a in allergies if words[a] in text or (a == "tree-nut" and "cashew" in text)]
+    return {**product_out(p, saved), "recipes": recipes, "allergyConflicts": conflicts}
+
+
+class SaveIn(BaseModel):
+    saved: bool
+
+
+@app.put("/products/{pid}/save")
+def product_save(pid: str, body: SaveIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if pid not in PRODUCTS_BY_ID:
+        raise HTTPException(404, "Product not found")
+    row = s.get(db.ProductSave, (u.id, pid))
+    if body.saved and not row:
+        s.add(db.ProductSave(user_id=u.id, product_id=pid))
+    if not body.saved and row:
+        s.delete(row)
+    s.commit()
+    return {"saved": body.saved}
+
+
+# ---------------------------------------------------------------- supplements
+
+class SupplementIn(BaseModel):
+    product: str = Field(min_length=1, max_length=80)
+    nutrient: Literal["b12", "vitd", "ala", "iron", "calcium", "zinc", "iodine", "other"]
+    amount: float = Field(gt=0, le=100000)
+    unit: str = Field(max_length=12)
+    schedule: str = Field(max_length=40)
+    startDate: str
+    stopDate: Optional[str] = None
+    labelVerified: bool = False
+    reminder: bool = False
+    clinicianNote: Optional[str] = Field(None, max_length=200)
+
+
+def sup_out(x: db.Supplement) -> dict:
+    return {"id": x.id, "product": x.product, "nutrient": x.nutrient, "amount": x.amount, "unit": x.unit,
+            "schedule": x.schedule, "startDate": x.start_date, "stopDate": x.stop_date,
+            "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note}
+
+
+@app.get("/supplements")
+def supplements(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    return [sup_out(x) for x in s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()]
+
+
+def _apply_sup(x: db.Supplement, b: SupplementIn) -> None:
+    parse_date(b.startDate)
+    if b.stopDate:
+        parse_date(b.stopDate)
+    x.product, x.nutrient, x.amount, x.unit, x.schedule = b.product, b.nutrient, b.amount, b.unit, b.schedule
+    x.start_date, x.stop_date, x.label_verified, x.reminder, x.clinician_note = (
+        b.startDate, b.stopDate, b.labelVerified, b.reminder, b.clinicianNote)
+
+
+@app.post("/supplements")
+def add_supplement(body: SupplementIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    x = db.Supplement(user_id=u.id, product="", nutrient="", amount=0, unit="", schedule="", start_date="")
+    _apply_sup(x, body)
+    s.add(x)
+    s.commit()
+    return sup_out(x)
+
+
+@app.put("/supplements/{sid}")
+def put_supplement(sid: int, body: SupplementIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    x = s.get(db.Supplement, sid)
+    if not x or x.user_id != u.id:
+        raise HTTPException(404, "Supplement not found")
+    _apply_sup(x, body)
+    s.add(x)
+    s.commit()
+    return sup_out(x)
+
+
+@app.delete("/supplements/{sid}")
+def del_supplement(sid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    x = s.get(db.Supplement, sid)
+    if not x or x.user_id != u.id:
+        raise HTTPException(404, "Supplement not found")
+    s.delete(x)
+    s.commit()
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- progress
+
+@app.get("/progress")
+def progress(end: str, days: int = Query(7, ge=1, le=60), u: db.User = Depends(current_user),
+             s: Session = Depends(db.get_session)):
+    end_d = parse_date(end)
+    start_d = end_d - timedelta(days=days - 1)
+    targets = compute_targets(u.profile, u.target_overrides)
+    logs = s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.date >= start_d.isoformat(),
+                                       db.Log.date <= end_d.isoformat())).all()
+    meals = s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date >= start_d.isoformat(),
+                                         db.Meal.date <= end_d.isoformat())).all()
+    series = []
+    total: dict = {}
+    logged_days = 0
+    for i in range(days):
+        dd = (start_d + timedelta(days=i)).isoformat()
+        n: dict = {}
+        day_logs = [lg for lg in logs if lg.date == dd]
+        for lg in day_logs:
+            n = add_nutrients(n, lg.nutrients)
+        if day_logs:
+            logged_days += 1
+            total = add_nutrients(total, n)
+        series.append({"date": dd, "energy": round(n.get("energy", 0)), "protein": round(n.get("protein", 0), 1),
+                       "logged": bool(day_logs)})
+    avg = rounded(scale_nutrients(total, 1 / logged_days)) if logged_days else {}
+    coverage = []
+    for code in ["protein", "fibre", "iron", "calcium", "zinc", "b12", "vitd", "ala"]:
+        t = targets[code]["value"]
+        v = avg.get(code, 0)
+        ratio = v / t if t else 0
+        # Judging intake from one or two partly logged days would be misleading.
+        status = ("no data" if not logged_days else "too early to tell" if logged_days < MIN_DAYS_FOR_STATUS
+                  else "on track" if ratio >= 0.9 else "getting there" if ratio >= 0.6 else "may need attention")
+        coverage.append({"code": code, "label": NUTRIENTS[code]["label"], "avg": v, "target": t,
+                         "unit": NUTRIENTS[code]["unit"], "status": status, "targetSource": targets[code]["source"]})
+    planned = [m for m in meals if m.recipe_id]
+    weights = s.exec(select(db.Weight).where(db.Weight.user_id == u.id).order_by(db.Weight.date)).all()
+    return {
+        "series": series, "targets": {"energy": targets["energy"], "protein": targets["protein"]},
+        "coverage": coverage, "loggedDays": logged_days, "days": days,
+        "consistency": {"logged": len([m for m in meals if m.status != "planned"]), "planned": len(meals)},
+        "plantMeals": len([lg for lg in logs if lg.plant]), "plannedPlantMeals": len(planned),
+        "b12SourceSet": _has_b12_source(s, u),
+        "weights": [{"id": w.id, "date": w.date, "kg": w.kg} for w in weights],
+    }
+
+
+MIN_DAYS_FOR_STATUS = 3
+
+
+class WeightIn(BaseModel):
+    date: str
+    kg: float = Field(gt=25, lt=300)
+
+
+@app.post("/weights")
+def add_weight(body: WeightIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not (u.settings or {}).get("weightTracking"):
+        raise HTTPException(400, "Turn on weight tracking in your profile first")
+    parse_date(body.date)
+    w = db.Weight(user_id=u.id, date=body.date, kg=body.kg)
+    s.add(w)
+    s.commit()
+    return {"id": w.id}
+
+
+@app.delete("/weights/{wid}")
+def del_weight(wid: int, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    w = s.get(db.Weight, wid)
+    if not w or w.user_id != u.id:
+        raise HTTPException(404, "Not found")
+    s.delete(w)
+    s.commit()
+    return {"ok": True}

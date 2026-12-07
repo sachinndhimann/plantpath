@@ -1,0 +1,54 @@
+export type NutrientCode = "energy" | "protein" | "carbs" | "fat" | "fibre" | "iron" | "calcium" | "zinc" | "b12" | "vitd" | "ala";
+export type Nutrients = Partial<Record<NutrientCode, number>>;
+export type Slot = "breakfast" | "lunch" | "snack" | "dinner";
+export type Target = { value: number; unit: string; source: string };
+export type Targets = Record<NutrientCode, Target>;
+export type DishArt = "dal" | "curry" | "green" | "rice" | "flat" | "porridge" | "bowl" | "balls" | "stew";
+
+export interface RecipeCard {
+  id: string; title: string; art: DishArt; hue: string; cuisine: string; slots: Slot[]; tags: string[];
+  minutes: number; difficulty: string; perServing: Nutrients; costPerServing: number; allergens: string[];
+  allergyConflicts: string[]; incomplete: NutrientCode[]; confidence: "high" | "medium" | "low";
+  saved: boolean; rating: number | null; userCreated: boolean;
+}
+
+export interface IngredientRow {
+  id: string; name: string; amount: number; unit: string; optional: boolean; substitutedFrom: string | null;
+  allergens: string[]; category: string; subs: string[]; cost: number | null; missing: NutrientCode[]; pantry?: string | null;
+}
+
+export interface RecipeDetail extends Omit<RecipeCard, "minutes"> {
+  servings: number; baseServings: number; prepMin: number; cookMin: number; equipment: string[];
+  ingredients: IngredientRow[]; steps: { text: string; timerMin?: number }[]; source: string;
+  sources: string[]; cost: number; costPerServing: number; priceDate: string; cooked: number;
+  subsApplied: Record<string, string>;
+}
+
+export interface Meal {
+  id: number; date: string; slot: Slot; recipeId: string | null; servings: number;
+  status: "planned" | "eaten" | "partial" | "skipped" | "other"; portion: number; swapReason: string | null;
+  recipe: RecipeCard | null;
+}
+
+export interface Profile {
+  name: string; diet: string; pace: string; goals: string[]; ageRange: string; refGroup: "woman" | "man";
+  heightCm?: number | null; weightKg?: number | null; activity: string; mealsPerDay: 3 | 4; cookTime: string;
+  weeklyBudget: number; household: number; cuisines: string[]; dislikes: string[]; allergies: string[];
+  iodizedSalt: string; consentAt?: string;
+}
+
+export interface Me { id: string; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null }
+
+export interface Product {
+  id: string; brand: string; name: string; category: string; packSize: number; packUnit: string; price: number;
+  servingSize: number; per100: Nutrients; ingredients: string; allergens: string; veganLabelChecked: boolean;
+  verifiedAt: string; retailer: string; priceHistory: { date: string; price: number }[]; sponsored?: boolean;
+  notes: { author: string; text: string }[]; hue: string; proteinPerServing: number | null; proteinPer100Rs: number | null;
+  saved: boolean; supplementNote?: string; recipes?: { id: string; title: string; art: DishArt; hue: string }[];
+  allergyConflicts?: string[];
+}
+
+export interface Ingredient { id: string; name: string; category: string; unit: string; allergens: string[] }
+
+export type Edu = { code: string; label: string; priority?: boolean; tracked: boolean; why: string; foods: string[]; app: string; caution: string };
+export type NutrientInfo = { education: Edu[]; references: { title: string; url: string }[]; safetyNote: string };
