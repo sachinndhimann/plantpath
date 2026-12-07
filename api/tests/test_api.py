@@ -829,6 +829,14 @@ def test_free_trial_once_per_signed_in_account(client, monkeypatch):
     assert billing.trial_days() == 0
 
 
+def test_plan_start_date_must_be_reasonable_and_products_with_photos_come_first(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    assert client.post("/plan/generate", json={"start": "2020-01-01"}, headers=h).status_code == 400
+    assert client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).status_code == 200
+    items = client.get("/products", headers=h).json()["products"]
+    flags = [bool(p["imageUrl"]) for p in items]
+    assert flags == sorted(flags, reverse=True)  # all with photos, then all without
 def test_day_portion_keeps_protein_near_estimate():
     from app.planner import day_portion
 
