@@ -61,6 +61,57 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
   );
 }
 
+/** Compact dashboard row: one tap marks a planned dish as eaten; "more" opens the full log options. */
+export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const [sheet, setSheet] = useState<null | "log" | "swap" | "own">(null);
+  const [busy, setBusy] = useState(false);
+  const r = meal.recipe;
+  const done = meal.status !== "planned";
+  const st = STATUS[meal.status];
+  const slot = SLOT_LABEL[meal.slot];
+
+  async function quickLog() {
+    if (!r) { setSheet("own"); return; }
+    if (done) { setSheet("log"); return; }
+    setBusy(true);
+    try {
+      await api(`/plan/meals/${meal.id}/log`, { method: "POST", body: { status: "eaten", portion: 1 } });
+      toast(`${slot} logged. Nutrition updated.`);
+      onChanged();
+    } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="mrow">
+      {r ? (
+        <Link href={`/recipes/${r.id}?servings=${meal.servings}`} className="thumb" aria-hidden tabIndex={-1}><DishArt art={r.art} hue={r.hue} title={r.title} /></Link>
+      ) : (
+        <span className="thumb own"><Icon name="pot" size={24} stroke="var(--ink-2)" /></span>
+      )}
+      <div>
+        <span className="sl">{slot}{isNext && <span className="next">Up next</span>}</span>
+        {r ? <Link className="t" href={`/recipes/${r.id}?servings=${meal.servings}`}>{r.title}</Link> : <span className="t">Your own meal</span>}
+        <span className="meta tnum">
+          {st ? <>{st.label}{meal.status === "partial" ? ` (${meal.portion} serving)` : ""}{r ? " · " : ""}</> : null}
+          {r ? `${fmtNum(r.perServing.energy)} kcal · ${fmtNum(r.perServing.protein, 1)} g protein` : !st ? "Eat as usual, log it if you like" : ""}
+        </span>
+      </div>
+      <div className="acts">
+        <button className="more" onClick={() => setSheet("swap")} aria-label={r ? `Swap ${r.title}` : `Plan a plant-based ${slot.toLowerCase()}`} title="Swap" hidden={done}><Icon name="swap" size={18} /></button>
+        {r && <button className="more" onClick={() => setSheet("log")} aria-label={`More ways to log ${slot.toLowerCase()}`} title="More options"><Icon name="dots" size={18} /></button>}
+        <button className={`check ${meal.status}`} aria-pressed={done} disabled={busy} onClick={quickLog}
+          aria-label={done ? `${slot}: ${st?.label}. Change` : r ? `Mark ${slot.toLowerCase()} as eaten` : `Log what you ate for ${slot.toLowerCase()}`}>
+          <Icon name={st?.icon ?? (r ? "check" : "plus")} size={20} stroke={!done && !r ? "var(--ink-2)" : "currentColor"} />
+        </button>
+      </div>
+      {sheet === "log" && r && <LogSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} onOther={() => setSheet("own")} />}
+      {sheet === "own" && <OwnMealSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
+      {sheet === "swap" && <SwapSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
+    </div>
+  );
+}
+
 function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () => void; onDone: () => void; onOther: () => void }) {
   const toast = useToast();
   const [portion, setPortion] = useState(meal.status === "partial" ? meal.portion : 0.5);

@@ -29,12 +29,16 @@ const P: Record<string, string> = {
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   wifi: "M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01",
   pot: "M3 10h18M5 10v7a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-7M9 6.5c0-1 1-1.5 1-2.5M13 6.5c0-1 1-1.5 1-2.5",
+  dots: "M5 12h.01M12 12h.01M19 12h.01",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12h.01",
+  sprout: "M12 20v-8M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-3.5 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5z",
   scale: "M5 20h14M12 4v16M6 8h12M6 8l-3 7a3 3 0 0 0 6 0zM18 8l-3 7a3 3 0 0 0 6 0z",
 };
 
 export default function Icon({ name, size = 22, stroke = "currentColor", label }: { name: keyof typeof P | string; size?: number; stroke?: string; label?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={1.8}
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={name === "dots" ? 3 : 1.8}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden={label ? undefined : true} role={label ? "img" : undefined}
       aria-label={label} style={{ flex: "none" }}>
       <path d={P[name] ?? P.info} />
