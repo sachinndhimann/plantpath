@@ -1,0 +1,137 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useMe } from "@/components/AppShell";
+import Icon from "@/components/Icon";
+import { Callout, ErrorState, LoadingBlock, Sheet, useToast } from "@/components/ui";
+import { api, useApi } from "@/lib/api";
+import type { Targets } from "@/lib/types";
+
+const LABELS: Record<string, string> = { energy: "Energy", protein: "Protein", carbs: "Carbohydrate", fat: "Fat", fibre: "Fibre", iron: "Iron", calcium: "Calcium", zinc: "Zinc", b12: "Vitamin B12", vitd: "Vitamin D", ala: "Omega-3 ALA" };
+const PACE: Record<string, string> = { explore: "Exploring plant meals", replace: "Replacing some meals", gradual: "Gradual transition", full: "Fully plant-based", maintain: "Keeping current pattern" };
+
+export default function ProfilePage() {
+  const { me, reload } = useMe();
+  const toast = useToast();
+  const { data: targets, error, reload: reloadT, setData } = useApi<Targets>("/me/targets");
+  const [editT, setEditT] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [exported, setExported] = useState<string | null>(null);
+  const p = me?.profile;
+
+  async function exportData() {
+    const data = await api("/me/export");
+    const text = JSON.stringify(data, null, 2);
+    try {
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "plantpath-data.json"; a.click();
+      URL.revokeObjectURL(url);
+      toast("Your data was downloaded");
+    } catch { setExported(text); }
+  }
+  async function deleteAll() {
+    await api("/me", { method: "DELETE" });
+    try { localStorage.clear(); } catch {}
+    toast("All your data was deleted");
+    window.location.href = "/onboarding";
+  }
+  async function toggleNotif(on: boolean) {
+    if (on && "Notification" in window) {
+      const res = await Notification.requestPermission().catch(() => "denied");
+      if (res !== "granted") { toast("Notifications are blocked in your browser settings"); return; }
+    }
+    await api("/me/settings", { method: "PUT", body: { notifications: on } });
+    reload();
+  }
+
+  return (
+    <div style={{ maxWidth: 820 }}>
+      <div className="page-head"><div><h1>Profile &amp; data</h1><p className="muted">You&apos;re in control of what PlantPath knows.</p></div></div>
+      <div className="stack">
+        {p ? (
+          <section className="card stack-sm">
+            <div className="row between"><h2>Your profile</h2><Link href="/onboarding" className="btn sm secondary"><Icon name="edit" size={16} /> Edit</Link></div>
+            <dl className="kv" style={{ margin: 0 }}>
+              <div><dt className="tiny muted">Eating pattern</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{p.diet}</b></dd></div>
+              <div><dt className="tiny muted">Pace</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{PACE[p.pace]}</b></dd></div>
+              <div><dt className="tiny muted">Meals a day</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{p.mealsPerDay}</b></dd></div>
+              <div><dt className="tiny muted">Cooking for</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{p.household}</b></dd></div>
+              <div><dt className="tiny muted">Allergies</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{p.allergies.length ? p.allergies.join(", ") : "None set"}</b></dd></div>
+              <div><dt className="tiny muted">Weight</dt><dd style={{ margin: 0 }}><b style={{ fontSize: 15 }}>{p.weightKg ? `${p.weightKg} kg` : "Not shared"}</b></dd></div>
+            </dl>
+          </section>
+        ) : <Callout kind="info">No profile yet. <Link href="/onboarding">Set one up</Link></Callout>}
+
+        <section className="card stack-sm">
+          <div className="row between"><h2>Daily targets</h2><button className="btn sm secondary" onClick={() => setEditT(true)} disabled={!targets}><Icon name="edit" size={16} /> Adjust</button></div>
+          <p className="small muted">Every target shows where it comes from. Change any of them, for example to match advice from your dietitian.</p>
+          {error && <ErrorState error={error} onRetry={reloadT} />}
+          {!targets && !error && <LoadingBlock rows={1} />}
+          {targets && (
+            <table className="ntable"><tbody>{Object.entries(targets).map(([k, t]) => (
+              <tr key={k}><td>{LABELS[k]}<div className="tiny muted">{t.source}</div></td><td className="num">{t.value} {t.unit}</td></tr>
+            ))}</tbody></table>
+          )}
+        </section>
+
+        <section className="card stack-sm">
+          <h2>Notifications</h2>
+          <label className="row between" style={{ flexWrap: "nowrap" }}>
+            <span><b>Meal and supplement reminders</b><br /><span className="small muted">Off unless you turn them on. Installed iPhone apps need iOS 16.4 or later.</span></span>
+            <input type="checkbox" checked={!!me?.settings.notifications} onChange={(e) => toggleNotif(e.target.checked)} style={{ width: 24, height: 24, accentColor: "var(--leaf)" }} />
+          </label>
+        </section>
+
+        <section className="card stack-sm">
+          <h2>Your data</h2>
+          <p className="small muted">Your profile, plan, logs, pantry, recipes and supplements are stored to personalise PlantPath. We don&apos;t sell data or show it to brands. Sponsored products are always labelled.</p>
+          {p?.consentAt && <p className="tiny muted">Consent given {new Date(p.consentAt).toLocaleDateString("en-IN")}.</p>}
+          <div className="row">
+            <button className="btn secondary" onClick={exportData}><Icon name="copy" size={18} /> Export my data</button>
+            <button className="btn danger" onClick={() => setConfirmDel(true)}><Icon name="trash" size={18} /> Delete everything</button>
+          </div>
+          {exported && <textarea className="input" readOnly rows={8} value={exported} aria-label="Exported data" onFocus={(e) => e.currentTarget.select()} />}
+        </section>
+
+        <Callout kind="safety" title="About PlantPath's nutrition information">
+          It&apos;s educational and doesn&apos;t diagnose, treat or prescribe. Values are estimates from food tables and labels, pending review by a qualified nutritionist. <Link href="/nutrients">Read the nutrient guide</Link>
+        </Callout>
+      </div>
+
+      {editT && targets && <TargetsSheet targets={targets} onClose={() => setEditT(false)} onSaved={(t) => { setData(t); setEditT(false); toast("Targets updated"); }} />}
+      {confirmDel && (
+        <Sheet title="Delete all your data?" onClose={() => setConfirmDel(false)}>
+          <div className="stack">
+            <p>This permanently removes your profile, plans, logs, pantry, recipes, supplements and saved items. It can&apos;t be undone. You may want to export first.</p>
+            <div className="row"><button className="btn danger" onClick={deleteAll}>Yes, delete everything</button><button className="btn secondary" onClick={() => setConfirmDel(false)}>Cancel</button></div>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function TargetsSheet({ targets, onClose, onSaved }: { targets: Targets; onClose: () => void; onSaved: (t: Targets) => void }) {
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(targets).map(([k, t]) => [k, t.source === "Your own target" ? String(t.value) : ""])));
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const overrides = Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, v ? Number(v) : null]));
+    onSaved(await api<Targets>("/me/targets", { method: "PUT", body: { overrides } }));
+  }
+  return (
+    <Sheet title="Adjust targets" onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        <p className="small muted">Leave a field blank to use the default estimate shown as the placeholder.</p>
+        <div className="form-grid">
+          {Object.entries(targets).map(([k, t]) => (
+            <label key={k} className="field"><span>{LABELS[k]} ({t.unit})</span>
+              <input className="input" type="number" min={0} step="any" placeholder={t.source === "Your own target" ? "" : String(t.value)} value={vals[k]} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        <button className="btn">Save targets</button>
+      </form>
+    </Sheet>
+  );
+}
