@@ -214,9 +214,13 @@ def test_products_and_value_sort(client):
     res = client.get("/products", params={"sort": "protein-value"}, headers=h).json()
     vals = [p["proteinPer100Rs"] for p in res["products"] if p["proteinPer100Rs"] is not None]
     assert vals == sorted(vals, reverse=True)
-    assert "Chanza" in res["pendingVerification"]
-    d = client.get("/products/sample-tofu-firm", headers=h).json()
+    assert any(p["brand"].startswith("Chanza") for p in res["products"])
+    assert all(p["url"].startswith("https://") and p["imageUrl"].startswith("https://") for p in res["products"])
+    d = client.get("/products/urban-platter-firm-tofu-200g", headers=h).json()
     assert any(r["id"] == "palak-tofu" for r in d["recipes"])
+    # Unknown pack size or serving never produces invented numbers.
+    t = client.get("/products/hello-tempayy-natural-cubes", headers=h).json()
+    assert t["proteinPer100Rs"] is None and t["proteinPerServing"] is None
 
 
 def test_export_and_delete(client):

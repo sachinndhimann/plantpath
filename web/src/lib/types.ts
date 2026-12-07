@@ -40,9 +40,10 @@ export interface Profile {
 export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null }
 
 export interface Product {
-  id: string; brand: string; name: string; category: string; packSize: number; packUnit: string; price: number;
-  servingSize: number; per100: Nutrients; ingredients: string; allergens: string; veganLabelChecked: boolean;
-  verifiedAt: string; retailer: string; priceHistory: { date: string; price: number }[]; sponsored?: boolean;
+  id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;
+  mrp: number | null; servingSize: number | null; per100: Nutrients; claims: string[]; ingredients: string; allergens: string;
+  veganLabelChecked: boolean; storage: string; checkedAt: string; retailer: string; url: string; imageUrl: string;
+  where: { name: string; url?: string }[]; sponsored?: boolean;
   notes: { author: string; text: string }[]; hue: string; proteinPerServing: number | null; proteinPer100Rs: number | null;
   saved: boolean; supplementNote?: string; recipes?: { id: string; title: string; art: DishArt; hue: string }[];
   allergyConflicts?: string[];

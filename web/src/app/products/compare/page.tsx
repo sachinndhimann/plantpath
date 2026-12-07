@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { ProductImage } from "@/components/ProductCard";
+import { ProductImage, packLabel } from "@/components/ProductCard";
 import { BackLink, ErrorState, LoadingBlock } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { fmtNum, rupees } from "@/lib/format";
@@ -23,15 +23,16 @@ function Compare() {
     return vals.length ? (high ? Math.max(...vals) : Math.min(...vals)) : null;
   };
   const rows: [string, (p: Product) => React.ReactNode, ((p: Product) => number | null | undefined)?, boolean?][] = [
-    ["Price", (p) => `${rupees(p.price)} / ${p.packSize} ${p.packUnit}`, (p) => p.price, false],
-    ["Protein per serving", (p) => (p.proteinPerServing != null ? `${p.proteinPerServing} g (${p.servingSize} ${p.packUnit === "ml" ? "ml" : "g"})` : "–"), (p) => p.proteinPerServing],
+    ["Price", (p) => `${rupees(p.price)} / ${packLabel(p)}`],
+    ["Protein / 100", (p) => (p.per100.protein != null ? `${p.per100.protein} g` : "Not on listing"), (p) => p.per100.protein],
     ["Protein per ₹100", (p) => (p.proteinPer100Rs != null ? `${p.proteinPer100Rs} g` : "–"), (p) => p.proteinPer100Rs],
     ["Energy / 100", (p) => (p.per100.energy != null ? `${fmtNum(p.per100.energy)} kcal` : "–")],
     ["Calcium / 100", (p) => (p.per100.calcium != null ? `${fmtNum(p.per100.calcium)} mg` : "–"), (p) => p.per100.calcium],
     ["B12 / 100", (p) => (p.per100.b12 != null ? `${p.per100.b12} µg` : "–")],
-    ["Vegan status", (p) => (p.veganLabelChecked ? "Label checked" : "Unverified")],
+    ["Vegan status", (p) => (p.veganLabelChecked ? "Listed as vegan" : "Unverified")],
     ["Allergens", (p) => p.allergens],
-    ["Label verified", (p) => p.verifiedAt],
+    ["Storage", (p) => p.storage],
+    ["Buy", (p) => <a href={p.url} target="_blank" rel="noopener noreferrer">{p.retailer}</a>],
   ];
   return (
     <div>
@@ -53,7 +54,7 @@ function Compare() {
               );
             })}</tbody>
           </table>
-          <p className="tiny muted" style={{ marginTop: 10 }}>&quot;Best&quot; marks the highest value (lowest for price) among these products only. Sample data.</p>
+          <p className="tiny muted" style={{ marginTop: 10 }}>&quot;Best&quot; marks the highest value (lowest for price) among these products only, using values the sellers list. Prices checked {ps[0]?.checkedAt}.</p>
         </div>
       )}
     </div>

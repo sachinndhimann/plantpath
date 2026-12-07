@@ -12,7 +12,7 @@ keep a grocery list and pantry, and compare plant-based products.
 | Path | What it is |
 | --- | --- |
 | `api/` | FastAPI backend. Deterministic nutrition and cost maths, rule-based meal planner, swaps, logging, grocery/pantry, progress, supplements, data export/delete. SQLite locally (`DATABASE_URL` for Postgres). |
-| `api/app/data/` | Seed content: ingredients (IFCT 2017-style values), 19 Indian recipes, nutrient education, sample products. This is what the nutritionist reviews. |
+| `api/app/data/` | Seed content: ingredients (IFCT 2017-style values), 19 Indian recipes, nutrient education, and real vegan products sold in India (seller listings read 7 Dec 2026). This is what the nutritionist reviews. |
 | `web/` | Next.js 16 front end. Responsive layout (bottom tabs on phones, sidebar on desktop), PWA manifest and offline app shell. |
 | `docs/PRODUCT_REVIEW.md` | Review of the product handoff: what's built, decisions and open questions. |
 
