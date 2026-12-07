@@ -133,7 +133,7 @@ export default function ProfilePage() {
           <h2>Reminders</h2>
           <label className="row between" style={{ flexWrap: "nowrap" }}>
             <span><b>Gentle reminders</b><br /><span className="small muted">Off unless you turn them on. On iPhone, add PlantPath to your Home Screen first (iOS 16.4 or later).</span></span>
-            <input type="checkbox" checked={!!me?.settings.notifications} onChange={(e) => toggleNotif(e.target.checked)} disabled={pushCfg ? !pushCfg.enabled : false} style={{ width: 24, height: 24, accentColor: "var(--leaf)" }} aria-label="Reminders" />
+            <input type="checkbox" checked={!!me?.settings.notifications} onChange={(e) => toggleNotif(e.target.checked)} disabled={pushCfg ? !pushCfg.enabled : false} style={{ width: 24, height: 24, minWidth: 24, flex: "none", accentColor: "var(--leaf)" }} aria-label="Reminders" />
           </label>
           {pushCfg && !pushCfg.enabled && <p className="tiny muted">Reminders aren&apos;t switched on for this site yet.</p>}
           {!pushSupported() && <p className="tiny muted">This browser can&apos;t receive reminders.</p>}

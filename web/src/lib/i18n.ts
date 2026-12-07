@@ -51,3 +51,27 @@ export function useT(): T {
     return s;
   }, [dict]);
 }
+
+/** Sentences the server builds with numbers in them. Each maps to a translatable template. */
+const PATTERNS: [RegExp, string, (m: RegExpMatchArray) => Record<string, string | number>][] = [
+  [/^You logged something on (\d+) of 7 days\.$/, "You logged something on {a} of 7 days.", (m) => ({ a: m[1] })],
+  [/^You logged (\d+) of (\d+) planned meals\.$/, "You logged {a} of {b} planned meals.", (m) => ({ a: m[1], b: m[2] })],
+  [/^(\d+) plant-based (?:meal|meals) logged\.$/, "{a} plant-based meals logged.", (m) => ({ a: m[1] })],
+  [/^You logged on (\d+) of 7 days, so it's still early to read patterns\.$/, "You logged on {a} of 7 days, so it's still early to read patterns.", (m) => ({ a: m[1] })],
+  [/^A good base this week, with (\d+) (?:nutrient|nutrients) that may need attention\.$/, "A good base this week, with {a} that may need attention.", (m) => ({ a: m[1] })],
+  [/^(.+) is on track with your estimate\.$/, "{a} is on track with your estimate.", (m) => ({ a: m[1] })],
+];
+
+/** Translate a sentence written by the server: an exact match first, then the numbered patterns. */
+export function useTS(): (s: string) => string {
+  const tr = useT();
+  return useCallback((s) => {
+    const exact = tr(s);
+    if (exact !== s) return exact;
+    for (const [re, tpl, vars] of PATTERNS) {
+      const m = s.match(re);
+      if (m) return tr(tpl, vars(m));
+    }
+    return s;
+  }, [tr]);
+}

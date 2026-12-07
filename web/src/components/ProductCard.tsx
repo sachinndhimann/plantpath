@@ -60,7 +60,7 @@ export default function ProductCard({ p, compared = false, onCompare }: { p: Pro
         <span className="tiny muted">{p.brand}</span>
         <span className="badge outline">{p.category}</span>
       </div>
-      <Link href={`/products/${p.id}`} style={{ textDecoration: "none" }}><h3>{p.name}</h3></Link>
+      <Link href={`/products/${p.id}`} style={{ textDecoration: "none", display: "block", padding: "4px 0" }}><h3>{p.name}</h3></Link>
       <div className="row" style={{ gap: 6 }}>
         {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Listed as vegan</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
         {p.storage && <span className="badge">{p.storage}</span>}
