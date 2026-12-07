@@ -599,6 +599,8 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
     if not u.profile:
         raise HTTPException(400, "Complete onboarding first")
     start = parse_date(body.start)
+    if start < date.today() - timedelta(days=14) or start > date.today() + timedelta(days=366):
+        raise HTTPException(400, "Pick a start date between two weeks ago and a year from now.")
     end = (start + timedelta(days=6)).isoformat()
     existing = s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date >= start.isoformat(),
                                             db.Meal.date <= end)).all()
@@ -1234,6 +1236,8 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
         out.sort(key=lambda p: p["price"])
     elif sort == "protein":
         out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
+    else:
+        out.sort(key=lambda p: not p["imageUrl"])  # featured: listings with a photo first (stable)
     if city:
         if available:
             out = [p for p in out if p["delivery"]["fit"] != "elsewhere"]
