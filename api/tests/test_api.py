@@ -843,3 +843,9 @@ def test_day_portion_keeps_protein_near_estimate():
     # Very protein-rich meals shrink below one serving, but not below a real meal.
     rich = [{"perServing": {"protein": 45, "energy": 500}}] * 3
     assert 0.75 <= day_portion(rich, t, 1.0) < 1
+def test_bananas_are_counted_not_weighed():
+    from app.grocery import pieces_for
+
+    assert pieces_for("banana", 640) == {"count": 6, "label": "bananas"}
+    assert pieces_for("banana", 50) == {"count": 1, "label": "banana"}
+    assert pieces_for("onion", 300) is None
