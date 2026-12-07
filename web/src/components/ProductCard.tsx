@@ -1,9 +1,21 @@
+"use client";
 import Link from "next/link";
+import { useState } from "react";
 import Icon from "./Icon";
 import { rupees } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
+/** Seller's product photo, falling back to a drawn pack if the image can't load. */
 export function ProductImage({ p, big }: { p: Product; big?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (p.imageUrl && !failed) {
+    return (
+      <div className={`pimg photo ${big ? "big" : ""}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={p.imageUrl} alt={`${p.brand} ${p.name}`} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      </div>
+    );
+  }
   return (
     <div className="pimg" style={{ background: p.hue }} role="img" aria-label={`${p.name} pack (illustration)`}>
       <svg viewBox="0 0 80 60" width={big ? 200 : 110} aria-hidden>
@@ -17,6 +29,17 @@ export function ProductImage({ p, big }: { p: Product; big?: boolean }) {
   );
 }
 
+export const packLabel = (p: Product) => (p.packSize ? `${p.packSize} ${p.packUnit}` : "Pack size on listing");
+
+export function Price({ p }: { p: Product }) {
+  return (
+    <span className="price">
+      <b className="num">{rupees(p.price)}</b>
+      {p.mrp && p.mrp > p.price && <s className="tiny muted num" aria-label={`list price ${rupees(p.mrp)}`}>{rupees(p.mrp)}</s>}
+    </span>
+  );
+}
+
 export default function ProductCard({ p, compared, onCompare }: { p: Product; compared: boolean; onCompare: () => void }) {
   return (
     <article className="pcard">
@@ -25,22 +48,29 @@ export default function ProductCard({ p, compared, onCompare }: { p: Product; co
       </Link>
       <div className="row between" style={{ flexWrap: "nowrap" }}>
         <span className="tiny muted">{p.brand}</span>
-        {p.sponsored && <span className="badge mustard">Sponsored</span>}
+        <span className="badge outline">{p.category}</span>
       </div>
       <Link href={`/products/${p.id}`} style={{ textDecoration: "none" }}><h3>{p.name}</h3></Link>
       <div className="row" style={{ gap: 6 }}>
-        <span className="badge outline">{p.category}</span>
-        {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Vegan label checked</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
+        {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Listed as vegan</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
+        {p.storage && <span className="badge">{p.storage}</span>}
       </div>
       <div className="kv">
-        <div><span className="tiny muted">Price</span><b className="num">{rupees(p.price)}</b><span className="tiny muted">{p.packSize} {p.packUnit}</span></div>
-        {p.proteinPerServing != null ? (
-          <div><span className="tiny muted">Protein</span><b className="num">{p.proteinPerServing} g</b><span className="tiny muted">per serving · {p.proteinPer100Rs} g/₹100</span></div>
+        <div><span className="tiny muted">Price</span><Price p={p} /><span className="tiny muted">{packLabel(p)}</span></div>
+        {p.per100.protein != null ? (
+          <div><span className="tiny muted">Protein</span><b className="num">{p.per100.protein} g</b><span className="tiny muted">per 100 {p.packUnit === "ml" ? "ml" : "g"}{p.proteinPer100Rs != null ? ` · ${p.proteinPer100Rs} g/₹100` : ""}</span></div>
         ) : (
-          <div><span className="tiny muted">Per {p.packUnit === "tablets" ? "tablet" : "serving"}</span><b className="num">{rupees(p.price / (p.packUnit === "tablets" ? p.packSize : p.packSize / p.servingSize))}</b></div>
+          <div><span className="tiny muted">Protein</span><b className="small">Not on listing</b><span className="tiny muted">Check the pack</span></div>
         )}
       </div>
-      <button className="btn sm secondary" aria-pressed={compared} onClick={onCompare}>{compared ? <><Icon name="check" size={16} /> In comparison</> : <><Icon name="plus" size={16} /> Compare</>}</button>
+      <div className="row" style={{ gap: 6 }}>
+        <a className="btn sm" href={p.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
+          Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={15} />
+        </a>
+        <button className="btn sm secondary" aria-pressed={compared} onClick={onCompare} aria-label={compared ? `Remove ${p.name} from comparison` : `Compare ${p.name}`}>
+          {compared ? <Icon name="check" size={16} /> : <Icon name="plus" size={16} />} Compare
+        </button>
+      </div>
     </article>
   );
 }

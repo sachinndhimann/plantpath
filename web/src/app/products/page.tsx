@@ -5,9 +5,10 @@ import Icon from "@/components/Icon";
 import ProductCard from "@/components/ProductCard";
 import { Callout, Empty, ErrorState, LoadingBlock } from "@/components/ui";
 import { useApi } from "@/lib/api";
+import { dayLabel } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-type Res = { products: Product[]; pendingVerification: string[]; categories: string[] };
+type Res = { products: Product[]; categories: string[]; checkedAt: string };
 const SORTS = [["featured", "Featured"], ["protein-value", "Protein per ₹"], ["protein", "Protein per serving"], ["price", "Lowest price"]] as const;
 const CMP_KEY = "plantpath.compare";
 
@@ -32,16 +33,16 @@ export default function Products() {
   return (
     <div>
       <div className="page-head">
-        <div><h1>Food &amp; Products</h1><p className="muted">Plant proteins, dairy and meat alternatives, snacks and supplements, compared by what&apos;s on the label.</p></div>
+        <div><h1>Food &amp; Products</h1><p className="muted">Vegan milk, curd, cheese, tofu, tempeh, seitan and mock meat you can buy in India, with links to the seller.</p></div>
       </div>
       <div style={{ marginBottom: 16 }}>
-        <Callout kind="info" title="Sample catalogue">
-          Every product here is illustrative sample data with a fictional brand. Real products ({data?.pendingVerification.join(", ") ?? "Chanza, ProSkii"} and others) will appear only after their current label, ingredients and allergen statement are verified.
+        <Callout kind="info" title={`Real products, prices checked ${data ? dayLabel(data.checkedAt, { day: "numeric", month: "short", year: "numeric" }) : ""}`}>
+          Prices and stock change, so the button takes you to the seller. Nutrition is shown only where the seller lists it; always read the pack, especially for allergens. Nothing here is sponsored, and store availability varies by city.
         </Callout>
       </div>
       <div className="stack" style={{ gap: 12, marginBottom: 18 }}>
         <label className="search"><span className="sr-only">Search products</span><Icon name="search" size={20} stroke="var(--ink-2)" />
-          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tofu, soy drink, B12…" />
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tofu, oat milk, tempeh, seitan…" />
         </label>
         <div className="chips" role="group" aria-label="Category">
           <button className="chip" aria-pressed={cat === ""} onClick={() => setCat("")}>All</button>

@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import DishArt from "@/components/DishArt";
 import Icon from "@/components/Icon";
-import { ProductImage } from "@/components/ProductCard";
+import { Price, ProductImage, packLabel } from "@/components/ProductCard";
 import ReportSheet from "@/components/ReportSheet";
 import { BackLink, Callout, ErrorState, LoadingBlock, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -43,8 +43,9 @@ export default function ProductPage() {
             <h1>{p.name}</h1>
             <div className="row" style={{ gap: 6 }}>
               <span className="badge outline">{p.category}</span>
-              {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Vegan label checked</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
-              <span className="badge outline">Label verified {dayLabel(p.verifiedAt, { day: "numeric", month: "short", year: "numeric" })}</span>
+              {p.veganLabelChecked ? <span className="badge green"><Icon name="check" size={13} /> Listed as vegan by the seller</span> : <span className="badge mustard"><Icon name="alert" size={13} /> Vegan status unverified</span>}
+              {p.storage && <span className="badge">{p.storage}</span>}
+              <span className="badge outline">Listing checked {dayLabel(p.checkedAt, { day: "numeric", month: "short", year: "numeric" })}</span>
             </div>
           </div>
           {p.allergyConflicts && p.allergyConflicts.length > 0 && (
@@ -52,6 +53,13 @@ export default function ProductPage() {
           )}
           {!p.veganLabelChecked && <Callout kind="warn">We haven&apos;t confirmed this SKU is vegan. Capsule shells, excipients and processing aids can be animal-derived; check the current label.</Callout>}
           {p.supplementNote && <Callout kind="safety">{p.supplementNote}</Callout>}
+          {p.claims.length > 0 && (
+            <section className="card stack-sm">
+              <h2>What the seller says</h2>
+              <ul className="claims">{p.claims.map((c) => <li key={c}>{c}</li>)}</ul>
+              <p className="tiny muted">The seller&apos;s own claims, not checked by PlantPath.</p>
+            </section>
+          )}
           <section className="card stack-sm">
             <h2>Ingredients</h2>
             <p>{p.ingredients}</p>
@@ -69,25 +77,37 @@ export default function ProductPage() {
         <aside className="stack">
           <section className="card stack-sm">
             <div className="kv">
-              <div><span className="tiny muted">Price</span><b className="num">{rupees(p.price)}</b><span className="tiny muted">{p.packSize} {p.packUnit} · {p.retailer}</span></div>
+              <div><span className="tiny muted">Price</span><Price p={p} /><span className="tiny muted">{packLabel(p)} · {p.retailer}</span></div>
               {p.proteinPer100Rs != null && <div><span className="tiny muted">Protein per ₹100</span><b className="num">{p.proteinPer100Rs} g</b></div>}
             </div>
-            {p.priceHistory.length > 1 && <p className="tiny muted">Price history: {p.priceHistory.map((h) => `${rupees(h.price)} (${dayLabel(h.date, { month: "short", year: "2-digit" })})`).join(" → ")}</p>}
+            <a className="btn block" href={p.url} target="_blank" rel="noopener noreferrer">Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={16} /></a>
+            <p className="tiny muted">Price as shown on the listing on {dayLabel(p.checkedAt, { day: "numeric", month: "short" })}. It may have changed.</p>
             <div className="row"><button className="btn sm secondary" onClick={save}><Icon name="heart" size={16} stroke={p.saved ? "var(--danger)" : "currentColor"} /> {p.saved ? "Saved" : "Save"}</button>
               <button className="btn sm ghost" onClick={() => setReport(true)}><Icon name="alert" size={16} /> Report label issue</button></div>
+          </section>
+          <section className="card stack-sm">
+            <h2>Where to buy</h2>
+            <ul className="where">{p.where.map((w) => (
+              <li key={w.name}>{w.url ? <a href={w.url} target="_blank" rel="noopener noreferrer">{w.name} <Icon name="arrow" size={14} /></a> : <span>{w.name}</span>}</li>
+            ))}</ul>
+            <p className="tiny muted">Places where we saw this product listed. Shelves in local stores vary by city.</p>
           </section>
           {hasPanel ? (
             <section className="card stack-sm">
               <h2>Nutrition panel</h2>
               <table className="ntable">
-                <thead><tr><th scope="col">Per</th><th scope="col">100 {unit}</th><th scope="col">Serving ({p.servingSize} {unit})</th></tr></thead>
+                <thead><tr><th scope="col">Per</th><th scope="col">100 {unit}</th>{p.servingSize && <th scope="col">Serving ({p.servingSize} {unit})</th>}</tr></thead>
                 <tbody>{ROWS.filter(([c]) => per[c] != null).map(([c, l, u]) => (
-                  <tr key={c}><td>{l}</td><td className="num">{fmtNum(per[c], 2)} {u}</td><td className="num">{fmtNum(per[c] * p.servingSize / 100, 2)} {u}</td></tr>
+                  <tr key={c}><td>{l}</td><td className="num">{fmtNum(per[c], 2)} {u}</td>{p.servingSize && <td className="num">{fmtNum(per[c] * p.servingSize / 100, 2)} {u}</td>}</tr>
                 ))}</tbody>
               </table>
-              <p className="tiny muted">Source: package label (sample). Verified {p.verifiedAt}.</p>
+              <p className="tiny muted">Source: the seller&apos;s listing, read {p.checkedAt}. Only the values the seller lists are shown.</p>
             </section>
-          ) : <Callout kind="info">Strength per unit is printed on the label. PlantPath shows supplements for comparison only and does not suggest doses.</Callout>}
+          ) : (
+            <Callout kind="info" title="No nutrition panel on the listing">
+              {p.category === "Supplements" ? "Strength per unit is printed on the label. PlantPath shows supplements for comparison only and does not suggest doses." : "The seller doesn't list nutrition values online, so we don't estimate them. Check the panel on the pack."}
+            </Callout>
+          )}
           <section className="card flat stack-sm">
             <h3>User notes</h3>
             <p className="tiny muted">Opinions from users, kept separate from verified label data.</p>

@@ -1,117 +1,285 @@
-"""Sample product catalogue.
+"""Vegan product catalogue: real products sold in India.
 
-EVERY ENTRY IS ILLUSTRATIVE SAMPLE DATA with fictional brand names. Do not
-publish real brands (e.g. Chanza, ProSkii) until their current, SKU-specific
-label, ingredients, allergen/cross-contact statement and price have been
-verified and `verifiedAt` recorded. User notes are kept separate from label
-data, and sponsored placements are flagged.
+Every entry was read from the seller's own listing on CHECKED_AT. Rules:
+
+* ``per100`` holds ONLY numbers the seller states (per 100 g/ml, or a
+  per-serving figure scaled to 100). Anything not stated stays out, and the app
+  shows "not on the listing" instead of an estimate.
+* ``claims`` are the seller's own words, shown as the seller's claims.
+* ``veganLabelChecked`` means the listing itself says vegan / plant-based /
+  dairy-free for this SKU. It is not a lab check; users are told to read the pack.
+* Prices are what the linked listing showed on CHECKED_AT (``mrp`` when the
+  listing showed a higher list price). They change often.
+* Images are the seller's own product photos, hotlinked from the listing.
+  Replace with licensed copies before any marketing use.
+* ``where`` lists only channels where we saw the product listed.
+* Nothing here is sponsored or an affiliate link.
 """
 
-# per100 keys match ingredients.NUTRIENT_KEYS
+CHECKED_AT = "2026-12-07"
+
+AMAZON = "Amazon.in"
+
+
+def _amz(asin: str) -> str:
+    return f"https://www.amazon.in/dp/{asin}"
+
+
+def _img(code: str) -> str:
+    return f"https://m.media-amazon.com/images/I/{code}._AC_UL320_.jpg"
+
+
+CATEGORIES = ["Plant milk", "Curd", "Cheese", "Tofu", "Tempeh", "Seitan", "Mock meat", "Protein foods", "Supplements"]
+
 PRODUCTS = [
+    # ---------------------------------------------------------------- plant milk
     {
-        "id": "sample-tofu-firm", "brand": "Kheti Kitchen (sample)", "name": "Firm tofu, calcium-set",
-        "category": "Plant proteins", "packSize": 200, "packUnit": "g", "price": 95, "servingSize": 100,
-        "per100": {"energy": 144, "protein": 15.8, "carbs": 3.5, "fat": 8.7, "fibre": 2.3, "calcium": 350, "iron": 2.7},
-        "ingredients": "Water, soybeans (48%), calcium sulphate (firming agent).",
-        "allergens": "Contains soy. Made in a facility that does not process dairy.",
-        "veganLabelChecked": True, "verifiedAt": "2026-11-20", "retailer": "Sample retailer",
-        "priceHistory": [{"date": "2026-09-01", "price": 90}, {"date": "2026-11-20", "price": 95}],
-        "usedIn": "tofu", "hue": "#EFE6CF",
-        "notes": [{"author": "Sample user", "text": "Holds shape well in palak tofu."}],
+        "id": "so-good-soy-unsweetened-1l", "brand": "So Good", "name": "Soy beverage, unsweetened",
+        "category": "Plant milk", "packSize": 1000, "packUnit": "ml", "price": 138, "mrp": 145, "servingSize": None,
+        "per100": {}, "claims": ["Made from non-GMO whole soybeans", "No added sugar, no preservatives, no added colours",
+                                 "Lactose-free and gluten-free", "Stores at room temperature for 9 months (unopened)"],
+        "ingredients": "Not listed on the seller page. Check the pack.", "allergens": "Soy (soy-based drink).",
+        "veganLabelChecked": True, "storage": "Shelf-stable", "usedIn": "soy-milk",
+        "retailer": AMAZON, "url": _amz("B07587WH2Z"), "imageUrl": _img("61kRTIuwBtL"),
+        "where": [{"name": AMAZON, "url": _amz("B07587WH2Z")}, {"name": "Blinkit"}, {"name": "Zepto"}],
+        "hue": "#EEF1F6",
     },
     {
-        "id": "sample-tempeh", "brand": "Ferment Co. (sample)", "name": "Classic soy tempeh",
-        "category": "Plant proteins", "packSize": 200, "packUnit": "g", "price": 140, "servingSize": 100,
-        "per100": {"energy": 192, "protein": 20, "carbs": 7.6, "fat": 10.8, "calcium": 111, "iron": 2.7},
-        "ingredients": "Soybeans, water, vinegar, Rhizopus culture.",
-        "allergens": "Contains soy.", "veganLabelChecked": True, "verifiedAt": "2026-11-12",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-11-12", "price": 140}],
-        "usedIn": "tempeh", "hue": "#D9C59A", "notes": [],
+        "id": "so-good-almond-unsweetened-1l", "brand": "So Good", "name": "Almond beverage, unsweetened",
+        "category": "Plant milk", "packSize": 1000, "packUnit": "ml", "price": 248, "mrp": 275, "servingSize": None,
+        "per100": {}, "claims": ["No added sugar", "Lactose-free and gluten-free", "No preservatives"],
+        "ingredients": "Not listed on the seller page. Check the pack.", "allergens": "Tree nuts (almond).",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": AMAZON, "url": _amz("B01CSLM7MC"), "imageUrl": _img("61WiT++oBTL"),
+        "where": [{"name": AMAZON, "url": _amz("B01CSLM7MC")}, {"name": "Blinkit"}, {"name": "Zepto"}],
+        "hue": "#F3ECE2",
     },
     {
-        "id": "sample-soya-chunks", "brand": "Daily Dal (sample)", "name": "Soya chunks",
-        "category": "Plant proteins", "packSize": 1000, "packUnit": "g", "price": 200, "servingSize": 30,
-        "per100": {"energy": 345, "protein": 52, "carbs": 33, "fat": 0.5, "fibre": 13, "calcium": 240, "iron": 10},
-        "ingredients": "Defatted soy flour.", "allergens": "Contains soy. May contain gluten.",
-        "veganLabelChecked": True, "verifiedAt": "2026-10-30", "retailer": "Sample retailer",
-        "priceHistory": [{"date": "2026-06-01", "price": 185}, {"date": "2026-10-30", "price": 200}],
-        "usedIn": "soya-chunks", "hue": "#D6B27A", "notes": [{"author": "Sample user", "text": "Best protein per rupee in my basket."}],
+        "id": "alt-co-oat-milk-2x1l", "brand": "Alt Co", "name": "Oat milk (pack of 2 × 1 L)",
+        "category": "Plant milk", "packSize": 2000, "packUnit": "ml", "price": 449, "mrp": 598, "servingSize": None,
+        "per100": {}, "claims": ["Per 100 ml, the seller lists 25% of the daily B12 and 20% of the daily calcium requirement",
+                                 "Also fortified with vitamin D, B1 and B2 (seller)", "Soya-free, lactose-free, no added sugar"],
+        "ingredients": "Oats (full list on the pack).", "allergens": "Oats (may contain gluten unless stated). Soya-free per seller.",
+        "veganLabelChecked": True, "storage": "Shelf-stable", "usedIn": "oat-drink",
+        "retailer": AMAZON, "url": _amz("B0BNHKF9P7"), "imageUrl": _img("51cI8xO4itL"),
+        "where": [{"name": AMAZON, "url": _amz("B0BNHKF9P7")}, {"name": "Alt Co website", "url": "https://alt.company"}],
+        "hue": "#F1EAD7",
     },
     {
-        "id": "sample-soy-drink", "brand": "Morning Fields (sample)", "name": "Soy drink, fortified, unsweetened",
-        "category": "Dairy alternatives", "packSize": 1000, "packUnit": "ml", "price": 180, "servingSize": 200,
-        "per100": {"energy": 45, "protein": 3.3, "carbs": 2.5, "fat": 2.0, "calcium": 120, "b12": 0.38, "vitd": 1.1},
-        "ingredients": "Water, hulled soybeans (8%), calcium carbonate, sea salt, vitamins (B2, B12, D2).",
-        "allergens": "Contains soy.", "veganLabelChecked": True, "verifiedAt": "2026-11-25",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-11-25", "price": 180}],
-        "usedIn": "soy-milk", "hue": "#F1EAD7", "sponsored": True, "notes": [],
+        "id": "urban-platter-soy-milk-powder-500g", "brand": "Urban Platter", "name": "Soya milk powder, unsweetened",
+        "category": "Plant milk", "packSize": 500, "packUnit": "g", "price": 400, "mrp": 450, "servingSize": None,
+        "per100": {"protein": 49}, "claims": ["49% protein (seller)", "Unsweetened soy-based dairy alternative"],
+        "ingredients": "Soya (full list on the pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": AMAZON, "url": _amz("B06VSSX5P6"), "imageUrl": _img("71kIePs+zfL"),
+        "where": [{"name": AMAZON, "url": _amz("B06VSSX5P6")}, {"name": "Urban Platter website", "url": "https://urbanplatter.com"}],
+        "hue": "#EFE6CF",
+    },
+    # ---------------------------------------------------------------- curd
+    {
+        "id": "one-good-peanut-curd-450g", "brand": "One Good (formerly Goodmylk)", "name": "Peanut curd",
+        "category": "Curd", "packSize": 450, "packUnit": "g", "price": 135, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["Lactose-free, no added preservatives", "Keep refrigerated; eat within 7 days of opening"],
+        "ingredients": "Peanuts, water, live and active cultures.", "allergens": "Peanuts.",
+        "veganLabelChecked": True, "storage": "Chilled",
+        "retailer": "Nature's Soul Shop", "url": "https://naturessoulshop.com/products/curd-peanut-curd-plant-based-vegan-no-added-preservatives-lactose-free-one-good-veganarke-500gm",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0661/3830/8774/files/Peanut_Curd_Listing_Images_Peanut_Curd_-_450g_-_FOP_1400x1400_d244c03e-5848-4bbe-899e-7df77b6c6334.jpg?v=1771823881",
+        "where": [{"name": "Nature's Soul Shop", "url": "https://naturessoulshop.com/products/curd-peanut-curd-plant-based-vegan-no-added-preservatives-lactose-free-one-good-veganarke-500gm"},
+                  {"name": "BigBasket", "url": "https://www.bigbasket.com/pd/40173122/goodmylk-peanut-curd-1-kg-tub/"}, {"name": "Blinkit"}],
+        "hue": "#F5EEDF",
+    },
+    # ---------------------------------------------------------------- cheese
+    {
+        "id": "plan-b-mozzarella-250g", "brand": "Plan B", "name": "Plant-based mozzarella block",
+        "category": "Cheese", "packSize": 250, "packUnit": "g", "price": 359, "mrp": 449, "servingSize": None,
+        "per100": {}, "claims": ["Made from cashews; dairy-free and egg-free", "Lactose-free, soy-free", "Melts for pizza and sandwiches", "No preservatives"],
+        "ingredients": "Cashews and other ingredients (full list on the pack).", "allergens": "Tree nuts (cashew).",
+        "veganLabelChecked": True, "storage": "Chilled",
+        "retailer": AMAZON, "url": _amz("B0FJFXSJJC"), "imageUrl": _img("71HirdE7kEL"),
+        "where": [{"name": AMAZON, "url": _amz("B0FJFXSJJC")}],
+        "hue": "#F6F0E0",
     },
     {
-        "id": "sample-soy-curd", "brand": "Morning Fields (sample)", "name": "Soy curd, plain",
-        "category": "Dairy alternatives", "packSize": 400, "packUnit": "g", "price": 140, "servingSize": 100,
-        "per100": {"energy": 66, "protein": 3.5, "carbs": 7, "fat": 2.5, "calcium": 120, "b12": 0.38, "vitd": 0.75},
-        "ingredients": "Water, soybeans, calcium phosphate, live cultures, vitamins (B12, D2).",
-        "allergens": "Contains soy.", "veganLabelChecked": True, "verifiedAt": "2026-11-25",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-11-25", "price": 140}],
-        "usedIn": "soy-yogurt", "hue": "#F5EEDF", "notes": [],
+        "id": "plan-b-cheddar-250g", "brand": "Plan B", "name": "Plant-based cheddar block",
+        "category": "Cheese", "packSize": 250, "packUnit": "g", "price": 359, "mrp": 449, "servingSize": None,
+        "per100": {}, "claims": ["Plant-based cheddar-style block"],
+        "ingredients": "Not listed on the seller page. Check the pack.", "allergens": "Not stated on the listing. The brand's blocks are cashew-based; check for tree nuts.",
+        "veganLabelChecked": True, "storage": "Chilled",
+        "retailer": AMAZON, "url": _amz("B0FJ74YZQ2"), "imageUrl": _img("71F4W3oWG7L"),
+        "where": [{"name": AMAZON, "url": _amz("B0FJ74YZQ2")}],
+        "hue": "#F4E3B8",
+    },
+    # ---------------------------------------------------------------- tofu
+    {
+        "id": "urban-platter-firm-tofu-200g", "brand": "Urban Platter", "name": "Firm tofu",
+        "category": "Tofu", "packSize": 200, "packUnit": "g", "price": 190, "mrp": 200, "servingSize": None,
+        "per100": {}, "claims": ["Shelf-stable, no refrigeration needed before opening", "Made with non-GMO soybeans", "Preservative-free paneer alternative"],
+        "ingredients": "Soybeans (full list on the pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "Shelf-stable", "usedIn": "tofu",
+        "retailer": AMAZON, "url": _amz("B0BV6MDG1Z"), "imageUrl": _img("71PPAiiOuEL"),
+        "where": [{"name": AMAZON, "url": _amz("B0BV6MDG1Z")}, {"name": "Urban Platter website", "url": "https://urbanplatter.com"}],
+        "hue": "#EFE6CF",
     },
     {
-        "id": "sample-cashew-cheese", "brand": "Nut Dairy (sample)", "name": "Cashew cheese spread",
-        "category": "Dairy alternatives", "packSize": 150, "packUnit": "g", "price": 299, "servingSize": 30,
-        "per100": {"energy": 260, "protein": 7, "carbs": 12, "fat": 20},
-        "ingredients": "Cashews, water, coconut oil, salt, cultures.",
-        "allergens": "Contains tree nuts (cashew).", "veganLabelChecked": False, "verifiedAt": "2026-08-10",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-08-10", "price": 299}],
-        "hue": "#EFE0C2", "notes": [{"author": "Sample user", "text": "Tasty but low protein for the price."}],
+        "id": "voila-silken-tofu-300g", "brand": "Voila", "name": "Silken tofu, Japanese style",
+        "category": "Tofu", "packSize": 300, "packUnit": "g", "price": 270, "mrp": 299, "servingSize": None,
+        "per100": {}, "claims": ["Shelf-stable, ready to eat", "Soft, smooth texture for desserts, dips and soups"],
+        "ingredients": "Soybeans (full list on the pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "Shelf-stable", "usedIn": "tofu",
+        "retailer": AMAZON, "url": _amz("B0BP27KP3R"), "imageUrl": _img("71mUaBzkSML"),
+        "where": [{"name": AMAZON, "url": _amz("B0BP27KP3R")}],
+        "hue": "#F4F1E8",
+    },
+    # ---------------------------------------------------------------- tempeh
+    {
+        "id": "hello-tempayy-natural-cubes", "brand": "Hello Tempayy", "name": "Natural tempeh cubes",
+        "category": "Tempeh", "packSize": None, "packUnit": "g", "price": 145, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["Made in India from fermented soybeans", "Packed with protein and fibre, low in carbs, rich in iron (seller)",
+                                 "Takes on any marinade; pan-fry, grill or add to curries"],
+        "ingredients": "Soybeans, culture (full list on the pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "Frozen or chilled; see pack", "usedIn": "tempeh",
+        "retailer": "Hello Tempayy", "url": "https://hellotempayy.com/products/natural-tempeh-cubes",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0516/4941/3313/files/Copy_of_Artboard_1_7e646cb2-9be1-4c93-87a6-bcd92fd8e6d8.png?v=1756102846",
+        "where": [{"name": "Hello Tempayy website", "url": "https://hellotempayy.com/products/natural-tempeh-cubes"}],
+        "hue": "#D9C59A",
     },
     {
-        "id": "sample-keema", "brand": "Green Butcher (sample)", "name": "Plant-based keema",
-        "category": "Meat alternatives", "packSize": 250, "packUnit": "g", "price": 249, "servingSize": 100,
-        "per100": {"energy": 210, "protein": 18, "carbs": 9, "fat": 11, "fibre": 5, "iron": 3},
-        "ingredients": "Rehydrated soy and pea protein, sunflower oil, spices, methylcellulose, salt.",
-        "allergens": "Contains soy. May contain gluten.", "veganLabelChecked": True, "verifiedAt": "2026-10-05",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-07-01", "price": 279}, {"date": "2026-10-05", "price": 249}],
-        "hue": "#B8794D", "notes": [],
+        "id": "hello-tempayy-tawa-masala-crumbles", "brand": "Hello Tempayy", "name": "Tawa masala tempeh crumbles",
+        "category": "Tempeh", "packSize": None, "packUnit": "g", "price": 160, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["40 g protein per pack (seller)", "Low fat and carbs, high fibre", "Just heat and add to rice, chaat or wraps"],
+        "ingredients": "Tempeh (soybeans) with tawa masala (full list on the pack).", "allergens": "Soy.",
+        "veganLabelChecked": True, "storage": "See pack", "usedIn": "tempeh",
+        "retailer": "Hello Tempayy", "url": "https://hellotempayy.com/products/tawa-masala-crumbles",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0516/4941/3313/files/tawafront.png?v=1768993737",
+        "where": [{"name": "Hello Tempayy website", "url": "https://hellotempayy.com/products/tawa-masala-crumbles"}],
+        "hue": "#C9A061",
+    },
+    # ---------------------------------------------------------------- seitan
+    {
+        "id": "bundelihub-seitan-500g", "brand": "BundeliHub", "name": "Ready-to-eat seitan (wheat protein)",
+        "category": "Seitan", "packSize": 500, "packUnit": "g", "price": 499, "mrp": 529, "servingSize": None,
+        "per100": {}, "claims": ["Fully cooked, ready to eat from the pack", "Made from wheat gluten; soy-free (seller tags)"],
+        "ingredients": "Wheat gluten (full list on the pack).", "allergens": "Wheat (gluten).",
+        "veganLabelChecked": True, "storage": "See pack",
+        "retailer": "BundeliHub", "url": "https://www.bundelihub.in/products/seitan-protein-wheat-gluten",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0752/9637/5009/files/bundelihub-seitan-wheat-protein-high-protein-plant-based-meat-alternative-vegan-7695858.png?v=1784967489",
+        "where": [{"name": "BundeliHub website", "url": "https://www.bundelihub.in/products/seitan-protein-wheat-gluten"}],
+        "hue": "#B8865A",
     },
     {
-        "id": "sample-roasted-chana", "brand": "Daily Dal (sample)", "name": "Roasted chana, salted",
-        "category": "Snacks", "packSize": 500, "packUnit": "g", "price": 80, "servingSize": 30,
-        "per100": {"energy": 369, "protein": 22.5, "carbs": 58, "fat": 5.2, "fibre": 17, "iron": 5},
-        "ingredients": "Bengal gram, salt.", "allergens": "Packed where peanuts are processed.",
-        "veganLabelChecked": True, "verifiedAt": "2026-11-02", "retailer": "Sample retailer",
-        "priceHistory": [{"date": "2026-11-02", "price": 80}], "usedIn": "roasted-chana", "hue": "#C9A061", "notes": [],
+        "id": "urban-platter-vital-wheat-gluten-500g", "brand": "Urban Platter", "name": "Vital wheat gluten (to make seitan)",
+        "category": "Seitan", "packSize": 500, "packUnit": "g", "price": 360, "mrp": 400, "servingSize": None,
+        "per100": {"protein": 75}, "claims": ["75% to 80% protein (seller); the lower figure is used here", "Key ingredient for homemade seitan"],
+        "ingredients": "Wheat gluten.", "allergens": "Wheat (gluten).",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": AMAZON, "url": _amz("B0722XPDSK"), "imageUrl": _img("81Kyill1p3L"),
+        "where": [{"name": AMAZON, "url": _amz("B0722XPDSK")}, {"name": "Urban Platter website", "url": "https://urbanplatter.com"}],
+        "hue": "#E9D9B0",
+    },
+    # ---------------------------------------------------------------- mock meat
+    {
+        "id": "blue-tribe-tandoori-chaap-250g", "brand": "Blue Tribe", "name": "Ready-to-eat tandoori soya chaap",
+        "category": "Mock meat", "packSize": 250, "packUnit": "g", "price": 150, "mrp": None, "servingSize": 125,
+        "per100": {"energy": 182, "protein": 12, "carbs": 9.1, "fat": 10.8, "fibre": 4.5},
+        "claims": ["No maida, no palm oil, no preservatives (seller)", "Seller's panel says values are approximate"],
+        "ingredients": "Soya-based chaap with tandoori marinade (full list on the pack).", "allergens": "Soy. Check the pack for wheat.",
+        "veganLabelChecked": True, "storage": "Frozen; see pack",
+        "retailer": "Blue Tribe", "url": "https://bluetribefoods.com/products/ready-to-eat-tandoori-soya-chaap-250g",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0462/3974/4160/files/1200x1200_SOYA_CHAAP_TANDOORI_F_RVSD.jpg?v=1740205617",
+        "where": [{"name": "Blue Tribe website", "url": "https://bluetribefoods.com/products/ready-to-eat-tandoori-soya-chaap-250g"}],
+        "hue": "#B8794D",
     },
     {
-        "id": "sample-protein-bar", "brand": "Trail Snacks (sample)", "name": "Peanut protein bar",
-        "category": "Snacks", "packSize": 60, "packUnit": "g", "price": 120, "servingSize": 60,
-        "per100": {"energy": 420, "protein": 25, "carbs": 40, "fat": 17, "fibre": 8},
-        "ingredients": "Peanuts, dates, pea protein isolate, rice crisps, cocoa.",
-        "allergens": "Contains peanuts. May contain tree nuts and soy.", "veganLabelChecked": True,
-        "verifiedAt": "2026-09-18", "retailer": "Sample retailer",
-        "priceHistory": [{"date": "2026-09-18", "price": 120}], "hue": "#8B5A3C", "notes": [],
+        "id": "blue-tribe-kebab-250g", "brand": "Blue Tribe", "name": "Plant-based kebab",
+        "category": "Mock meat", "packSize": 250, "packUnit": "g", "price": 215, "mrp": None, "servingSize": 50,
+        "per100": {"energy": 161, "protein": 15},
+        "claims": ["Seller's panel says values are approximate", "Pan-sear, bake or air-fry"],
+        "ingredients": "Plant protein with spices (full list on the pack).", "allergens": "Not stated on the listing. Check the pack.",
+        "veganLabelChecked": True, "storage": "Frozen; see pack",
+        "retailer": "Blue Tribe", "url": "https://bluetribefoods.com/products/plant-based-chicken-seekh-kebab",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0462/3974/4160/files/1200x1200_KEBAB_F_RVSD.jpg?v=1740205678",
+        "where": [{"name": "Blue Tribe website", "url": "https://bluetribefoods.com/products/plant-based-chicken-seekh-kebab"}],
+        "hue": "#A86A3D",
     },
     {
-        "id": "sample-b12", "brand": "Wellday (sample)", "name": "Vitamin B12 (cyanocobalamin) tablets",
-        "category": "Supplements", "packSize": 60, "packUnit": "tablets", "price": 350, "servingSize": 1,
-        "per100": {},
-        "ingredients": "Microcrystalline cellulose, cyanocobalamin, magnesium stearate (plant source stated).",
-        "allergens": "None declared.", "veganLabelChecked": True, "verifiedAt": "2026-11-01",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-11-01", "price": 350}], "hue": "#E8D7B0",
-        "notes": [], "supplementNote": "Strength per tablet is on the label. Discuss the right amount with a clinician; PlantPath does not suggest doses.",
+        "id": "gooddot-unmutton-keema-kit", "brand": "GoodDot", "name": "UnMutton keema kit",
+        "category": "Mock meat", "packSize": None, "packUnit": "g", "price": 293, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["22 g protein per 100 g (seller)", "Comes with a masala sachet; cooks in about 25 minutes", "Shelf-stable for 12 months"],
+        "ingredients": "Plant-based mince with masala sachet (full list on the pack).", "allergens": "Not stated on the listing. GoodDot products are soy-based; check the pack.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "GoodDot", "url": "https://gooddot.in/products/unmutton-keema",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0614/3282/4035/files/Untitled_design_5.png?v=1776509517",
+        "where": [{"name": "GoodDot website", "url": "https://gooddot.in/products/unmutton-keema"}],
+        "hue": "#9C6B48",
     },
     {
-        "id": "sample-algae-omega", "brand": "Wellday (sample)", "name": "Algae-based omega-3 (DHA/EPA) softgels",
-        "category": "Supplements", "packSize": 30, "packUnit": "tablets", "price": 899, "servingSize": 1,
-        "per100": {},
-        "ingredients": "Schizochytrium algal oil, carrageenan-based softgel shell, tapioca starch.",
-        "allergens": "None declared.", "veganLabelChecked": False, "verifiedAt": "2026-07-14",
-        "retailer": "Sample retailer", "priceHistory": [{"date": "2026-07-14", "price": 899}], "hue": "#D6C28C",
-        "notes": [], "supplementNote": "Check the capsule shell and excipients on the current label before relying on a vegan claim.",
+        "id": "gooddot-proteiz-175g", "brand": "GoodDot", "name": "Proteiz protein chunks",
+        "category": "Mock meat", "packSize": 175, "packUnit": "g", "price": 89, "mrp": None, "servingSize": None,
+        "per100": {}, "claims": ["20 g+ protein per 100 g serving (seller)", "Chicken-like texture; soak 5 to 7 minutes", "Shelf-stable for 12 months"],
+        "ingredients": "Plant protein chunks (full list on the pack).", "allergens": "Not stated on the listing. Check the pack for soy and wheat.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "GoodDot", "url": "https://gooddot.in/products/proteiz",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0614/3282/4035/files/Untitled_design_7.png?v=1776509915",
+        "where": [{"name": "GoodDot website", "url": "https://gooddot.in/products/proteiz"}, {"name": AMAZON, "url": _amz("B07GGL9DTB")}],
+        "hue": "#C79A62",
+    },
+    # ---------------------------------------------------------------- protein foods
+    {
+        "id": "chanza-protein-chunks-200g", "brand": "Chanza (The Clean Source)", "name": "Plant protein chunks",
+        "category": "Protein foods", "packSize": 200, "packUnit": "g", "price": 449, "mrp": None, "servingSize": 50,
+        "per100": {"protein": 66}, "claims": ["33 g protein per 50 g serving (seller)", "No added sugar, preservatives, maida, onion or garlic",
+                                              "Boil 5 to 10 minutes, then cook like paneer or tofu", "Showed as sold out on the brand site on 7 Dec 2026"],
+        "ingredients": "Pea, chickpea, mung, soya, quinoa, coconut oil, whole wheat flour.", "allergens": "Contains soy and wheat (gluten).",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "The Clean Source", "url": "https://thecleansource.in/products/chanza-plant-protein-chunks-1kg-32g-protein-serving-vegan-clean-label",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0776/7012/1707/files/Rectangle145.png?v=1793182503",
+        "where": [{"name": "The Clean Source", "url": "https://thecleansource.in/products/chanza-plant-protein-chunks-1kg-32g-protein-serving-vegan-clean-label"},
+                  {"name": AMAZON, "url": _amz("B0HKD31FHW")}],
+        "hue": "#D6B27A",
+    },
+    {
+        "id": "proskii-double-chocolate", "brand": "Proskii", "name": "Double Chocolate high-protein cereal (2 × 200 g)",
+        "category": "Protein foods", "packSize": 400, "packUnit": "g", "price": 899, "mrp": None, "servingSize": 40,
+        "per100": {"energy": 400, "protein": 38},
+        "claims": ["38 g protein per 100 g; about 160 kcal per 40 g serving (seller)", "Zero added sugar, gluten-free",
+                   "Not every flavour is vegan: Honey Crunch contains honey"],
+        "ingredients": "Plant protein isolates and grains (full list on the pack).", "allergens": "Not stated on the listing. Check the pack.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "Proskii", "url": "https://proskii.in/products/double-chocolate",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0639/3017/1479/files/Double_Chocolate_Cereal_Studio_Showcase.png?v=1793022760",
+        "where": [{"name": "Proskii website", "url": "https://proskii.in/products/double-chocolate"}, {"name": AMAZON, "url": _amz("B0H15T5CRP")}],
+        "hue": "#6B4A3A",
+    },
+    {
+        "id": "gooddot-jhatpat-spicy-5", "brand": "GoodDot", "name": "Jhatpat Protein crunchy spicy toppers (5 × 35 g)",
+        "category": "Protein foods", "packSize": 175, "packUnit": "g", "price": 150, "mrp": None, "servingSize": 35,
+        # Seller lists per 35 g: protein 10.1 g, fibre 5.6 g, energy 156.4 kcal, fat 8.7 g. Scaled to 100 g.
+        "per100": {"energy": 447, "protein": 28.9, "fat": 24.9, "fibre": 16},
+        "claims": ["10 g protein and 5 g fibre per 35 g sachet (seller)", "Snack, sprinkle on poha or salad, or cook with it"],
+        "ingredients": "Soya flour, pea protein, rice bran oil, gram flour, flaxseed powder, sugar, maize starch, spices and condiments, salt, maltodextrin, tomato powder, onion (as listed).",
+        "allergens": "Soy (from the ingredient list).",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": "GoodDot", "url": "https://gooddot.in/products/jhatpat-protein-crunchy-spicy-protein-toppers-pack-of-5",
+        "imageUrl": "https://cdn.shopify.com/s/files/1/0614/3282/4035/files/mockup-Pacdora.png?v=1789126224",
+        "where": [{"name": "GoodDot website", "url": "https://gooddot.in/products/jhatpat-protein-crunchy-spicy-protein-toppers-pack-of-5"}],
+        "hue": "#3A3A3A",
+    },
+    # ---------------------------------------------------------------- supplements
+    {
+        "id": "tata-1mg-veg-omega-3", "brand": "Tata 1mg", "name": "Vegetarian omega-3 (algal oil) softgels",
+        "category": "Supplements", "packSize": 60, "packUnit": "capsules", "price": 622, "mrp": 929, "servingSize": None,
+        "per100": {}, "claims": ["Algal oil; the seller lists 400 mg DHA per serving", "Shell made with starch, glycerin and carrageenan instead of gelatin (seller)"],
+        "ingredients": "Algal oil; softgel shell of starch, glycerin and carrageenan (as listed).", "allergens": "Not stated on the listing.",
+        "veganLabelChecked": True, "storage": "Shelf-stable",
+        "retailer": AMAZON, "url": _amz("B0FBMCT17J"), "imageUrl": _img("514Ltxt6dgL"),
+        "where": [{"name": AMAZON, "url": _amz("B0FBMCT17J")}],
+        "hue": "#D6C28C",
+        "supplementNote": "Shown for comparison only. PlantPath does not suggest doses; discuss supplements with a clinician.",
     },
 ]
 
-PRODUCTS_BY_ID = {p["id"]: p for p in PRODUCTS}
+for _p in PRODUCTS:
+    _p.setdefault("checkedAt", CHECKED_AT)
+    _p.setdefault("notes", [])
 
-# Brands named in the handoff that still need product-level verification.
-PENDING_VERIFICATION = ["Chanza", "ProSkii"]
+PRODUCTS_BY_ID = {p["id"]: p for p in PRODUCTS}

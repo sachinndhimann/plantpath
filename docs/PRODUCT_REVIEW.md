@@ -12,7 +12,7 @@ Source: *PlantPath Product design & build handoff* (December 2026).
 | Daily tracking | Eaten / partly eaten (any portion) / skipped / ate something else (user entry). Consumed totals come from logs only. Supportive recap and one practical suggestion. |
 | Nutrient awareness | Guide for B12, D, iron, calcium, iodine, omega-3, zinc, protein, B2, selenium, choline, vitamin A. B12 set-up prompt, supplement log (not prescribing), safety and "see a doctor" messaging, references. |
 | Grocery & pantry | Consolidated across recipes, need / have / purchased / optional, custom items, share or copy list, cost still to buy. |
-| Food innovation | Sample catalogue with label checked flag, last-verified date, protein per ₹100, allergens, compare up to 3, sponsored label, user notes kept separate. |
+| Food innovation | 20 real vegan products sold in India (plant milk, curd, cheese, tofu, tempeh, seitan, mock meat, protein foods incl. Chanza and Proskii, one algal omega-3), with seller photos, buy links, where-to-buy, seller claims, listed-only nutrition, allergens, protein per ₹100 and compare up to 3. Listings read 7 Dec 2026. |
 | User control | Export all data, delete everything, notification opt-in, configurable targets with sources. |
 | States | Loading skeletons, empty states, error and retry, offline banner and offline app shell, allergy warnings, incomplete-data warnings. |
 
@@ -25,8 +25,8 @@ Source: *PlantPath Product design & build handoff* (December 2026).
 
 ## Open questions
 
-1. **Products**: verify Chanza, ProSkii and others SKU by SKU (ingredients, allergen/cross-contact, price, date) before they replace the fictional samples.
-2. **Prices**: where ₹ prices come from and how often they refresh (currently static sample prices, dated).
+1. **Products**: the catalogue now uses real listings (read 7 Dec 2026). Before launch: check each physical pack for the full nutrition panel and cross-contact statement (many sellers don't list them online), confirm image rights with brands (photos are hotlinked from seller listings), and decide whether to add affiliate links (none today).
+2. **Prices**: prices are a dated snapshot from each linked listing. Decide on a refresh job (e.g. weekly) and how to handle out-of-stock items (Chanza showed sold out on its own site on 7 Dec).
 3. **Recipe photography**: source and licence. Illustrations are used until then.
 4. **Accounts and privacy**: login method, hosting region, and DPDP Act 2023 compliance (consent records, deletion SLAs).
 5. **Hosting**: e.g. Vercel for `web/` and Render/Fly/Railway for `api/` with managed Postgres.

@@ -21,7 +21,7 @@ from sqlmodel import Session, delete, select
 from . import auth, db
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
-from .data.products import PENDING_VERIFICATION, PRODUCTS, PRODUCTS_BY_ID
+from .data.products import CATEGORIES as PRODUCT_CATEGORIES, CHECKED_AT as PRODUCTS_CHECKED_AT, PRODUCTS, PRODUCTS_BY_ID
 from .data.recipes import RECIPES
 from .grocery import build_grocery
 from .nutrition import add_nutrients, compute_recipe, rounded, scale_nutrients
@@ -909,9 +909,9 @@ def clear_extras(u: db.User = Depends(current_user), s: Session = Depends(db.get
 
 def product_out(p: dict, saved: set[str]) -> dict:
     prot = p["per100"].get("protein")
-    unit_factor = p["packSize"] / 100 if p["packUnit"] != "tablets" else None
+    unit_factor = p["packSize"] / 100 if p["packSize"] and p["packUnit"] in ("g", "ml") else None
     protein_per_100rs = round(prot * unit_factor / p["price"] * 100, 1) if prot and unit_factor else None
-    serving_protein = round(prot * p["servingSize"] / 100, 1) if prot else None
+    serving_protein = round(prot * p["servingSize"] / 100, 1) if prot and p["servingSize"] else None
     return {**p, "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
 
 
@@ -921,15 +921,14 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
     saved = {x.product_id for x in s.exec(select(db.ProductSave).where(db.ProductSave.user_id == u.id)).all()}
     out = [product_out(p, saved) for p in PRODUCTS
            if (not category or p["category"] == category)
-           and (not q or q.lower() in (p["brand"] + " " + p["name"] + " " + p["ingredients"]).lower())]
+           and (not q or q.lower() in (p["brand"] + " " + p["name"] + " " + p["category"] + " " + p["ingredients"]).lower())]
     if sort == "protein-value":
         out.sort(key=lambda p: -(p["proteinPer100Rs"] or -1))
     elif sort == "price":
         out.sort(key=lambda p: p["price"])
     elif sort == "protein":
         out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
-    return {"products": out, "pendingVerification": PENDING_VERIFICATION,
-            "categories": ["Plant proteins", "Dairy alternatives", "Meat alternatives", "Snacks", "Supplements"]}
+    return {"products": out, "categories": PRODUCT_CATEGORIES, "checkedAt": PRODUCTS_CHECKED_AT}
 
 
 @router.get("/products/{pid}")
