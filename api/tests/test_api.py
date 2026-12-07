@@ -326,3 +326,99 @@ def test_affiliate_links_are_flagged_and_do_not_change_order(client, monkeypatch
     assert by["proskii-double-chocolate"]["url"] == "https://proskii.in/?ref=plantpath"
     assert by["chanza-protein-chunks-200g"]["affiliate"] is False  # non-https override ignored
     assert by["hello-tempayy-natural-cubes"]["affiliate"] is False  # no Cuelinks ID set
+
+
+# ------------------------------------------------------------ Free / Pro
+
+def _recipe_body(title):
+    from app.data.ingredients import INGREDIENTS
+    iid = next(iter(INGREDIENTS)) if isinstance(INGREDIENTS, dict) else INGREDIENTS[0]["id"]
+    return {"title": title, "slots": ["lunch"], "ingredients": [{"id": iid, "amount": 100}], "steps": ["Cook"]}
+
+
+def test_free_limits_and_safety_stays_free(client):
+    from app import billing
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    b = client.get("/billing", headers=h).json()
+    assert b["plan"] == "free" and b["checkoutEnabled"] is False and b["offers"] == []
+    assert any(f["key"] == "safety" and f["free"] == "Always included" for f in b["features"])
+
+    end = date.today().isoformat()
+    assert client.get(f"/progress?end={end}&days=7", headers=h).status_code == 200
+    r = client.get(f"/progress?end={end}&days=30", headers=h)
+    assert r.status_code == 402 and r.json()["detail"]["code"] == "pro_required"
+    # Nutrient coverage (incl. B12 status) is part of the free 7-day view
+    assert any(c["code"] == "b12" for c in client.get(f"/progress?end={end}&days=7", headers=h).json()["coverage"])
+
+    for i in range(billing.FREE_OWN_RECIPES):
+        assert client.post("/recipes", json=_recipe_body(f"Mine {i}"), headers=h).status_code == 200
+    r = client.post("/recipes", json=_recipe_body("One too many"), headers=h)
+    assert r.status_code == 402 and r.json()["detail"]["feature"] == "recipes"
+    assert client.post(f"/recipes/{RECIPES[0]['id']}/duplicate", headers=h).status_code == 402
+    # Checkout needs an account
+    assert client.post("/billing/subscribe", json={"interval": "monthly"}, headers=h).status_code == 401
+
+
+def test_pro_checkout_verify_webhook_and_cancel(client, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    import time
+    from app import auth, billing
+
+    monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_abc")
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "keysecret")
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "hooksecret")
+    monkeypatch.setenv("RAZORPAY_PLAN_MONTHLY", "plan_M")
+    period_end = int(time.time()) + 30 * 86400
+    calls = []
+
+    def fake_rzp(method, path, json=None):
+        calls.append((method, path, json))
+        if path.startswith("/plans/"):
+            return {"id": "plan_M", "item": {"amount": 9900, "currency": "INR"}}
+        if path == "/subscriptions":
+            return {"id": "sub_1", "status": "created"}
+        if path.endswith("/cancel"):
+            return {"id": "sub_1", "status": "active"}
+        return {"id": "sub_1", "status": "active", "current_end": period_end}
+
+    monkeypatch.setattr(billing, "_rzp", fake_rzp)
+    billing._plan_cache.clear()
+    monkeypatch.setattr(auth, "verify_google_token", lambda cred: fake_claims(sub="pro-sub", email="pro@example.com"))
+    client.cookies.clear()
+    client.post("/auth/google", json={"credential": "x" * 30})
+
+    b = client.get("/billing").json()
+    assert b["checkoutEnabled"] and b["offers"] == [{"interval": "monthly", "amount": 99.0, "currency": "INR"}]
+    assert client.post("/billing/subscribe", json={"interval": "yearly"}).status_code == 503  # no yearly plan
+    r = client.post("/billing/subscribe", json={"interval": "monthly"}).json()
+    assert r["subscriptionId"] == "sub_1" and r["keyId"] == "rzp_test_abc"
+    assert calls[-1][2]["plan_id"] == "plan_M"
+
+    bad = {"razorpay_payment_id": "pay_1", "razorpay_subscription_id": "sub_1", "razorpay_signature": "0" * 64}
+    assert client.post("/billing/verify", json=bad).status_code == 400
+    sig = hmac.new(b"keysecret", b"pay_1|sub_1", hashlib.sha256).hexdigest()
+    st = client.post("/billing/verify", json={**bad, "razorpay_signature": sig}).json()
+    assert st["plan"] == "pro" and st["limits"]["ownRecipes"] is None
+    assert client.get("/me").json()["plan"] == "pro"
+    end = date.today().isoformat()
+    assert client.get(f"/progress?end={end}&days=90").status_code == 200
+
+    assert client.post("/billing/cancel").json()["cancelAtPeriodEnd"] is True
+
+    # Webhook: unsigned is rejected; a signed "halted" event ends Pro
+    body = json.dumps({"event": "subscription.halted",
+                       "payload": {"subscription": {"entity": {"id": "sub_1", "status": "halted"}}}}).encode()
+    assert client.post("/billing/webhook", content=body, headers={"X-Razorpay-Signature": "nope"}).status_code == 400
+    good = hmac.new(b"hooksecret", body, hashlib.sha256).hexdigest()
+    assert client.post("/billing/webhook", content=body, headers={"X-Razorpay-Signature": good}).json()["ok"]
+    assert client.get("/billing").json()["plan"] == "free"
+    assert client.get(f"/progress?end={end}&days=30").status_code == 402
+
+    # Complimentary Pro by email
+    monkeypatch.setenv("PRO_EMAILS", "someone@x.com, PRO@example.com")
+    assert client.get("/billing").json()["complimentary"] is True
+    client.delete("/me")
+    client.cookies.clear()

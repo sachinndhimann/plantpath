@@ -6,7 +6,7 @@ import DishArt from "@/components/DishArt";
 import ReportSheet from "@/components/ReportSheet";
 import Icon from "@/components/Icon";
 import { BackLink, Callout, ErrorState, LoadingBlock, ReviewNote, ServingStepper, Sheet, SourceBadge, useToast } from "@/components/ui";
-import { api, useApi } from "@/lib/api";
+import { api, isProRequired, useApi } from "@/lib/api";
 import { SLOT_LABEL, addDays, dayLabel, fmtNum, localISO, qty, rupees } from "@/lib/format";
 import type { Ingredient, RecipeDetail } from "@/lib/types";
 
@@ -67,8 +67,13 @@ function RecipeInner() {
     toast(res.added.length ? `Added ${res.added.length} items to your grocery list` : "You already have everything");
   }
   async function duplicate() {
-    const res = await api<{ id: string }>(`/recipes/${id}/duplicate`, { method: "POST" });
-    router.push(`/recipes/new?edit=${res.id}`);
+    try {
+      const res = await api<{ id: string }>(`/recipes/${id}/duplicate`, { method: "POST" });
+      router.push(`/recipes/new?edit=${res.id}`);
+    } catch (e) {
+      toast((e as Error).message);
+      if (isProRequired(e)) router.push("/pricing");
+    }
   }
 
   const n = r.perServing as Record<string, number>;

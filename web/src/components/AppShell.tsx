@@ -18,6 +18,7 @@ const MORE = [
   { href: "/grocery", label: "Grocery & pantry", icon: "cart" },
   { href: "/nutrients", label: "Nutrient guide", icon: "shield" },
   { href: "/profile", label: "Profile & data", icon: "user" },
+  { href: "/pricing", label: "PlantPath Pro", icon: "sprout" },
 ];
 
 type MeCtx = { me: Me | undefined; reload: () => Promise<void> };

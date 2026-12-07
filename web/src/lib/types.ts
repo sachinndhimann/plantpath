@@ -37,7 +37,7 @@ export interface Profile {
   iodizedSalt: string; consentAt?: string;
 }
 
-export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null }
+export interface Me { account: { email: string; name: string | null; picture: string | null } | null; profile: Profile | null; settings: { notifications?: boolean; weightTracking?: boolean }; planStart: string | null; planAcceptedAt: string | null; plan: "free" | "pro" }
 
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;
@@ -53,3 +53,11 @@ export interface Ingredient { id: string; name: string; category: string; unit: 
 
 export type Edu = { code: string; label: string; priority?: boolean; tracked: boolean; why: string; foods: string[]; app: string; caution: string };
 export type NutrientInfo = { education: Edu[]; references: { title: string; url: string }[]; safetyNote: string };
+
+export interface Billing {
+  plan: "free" | "pro"; complimentary: boolean; proUntil: string | null; subscriptionStatus: string | null;
+  cancelAtPeriodEnd: boolean; limits: { historyDays: number; ownRecipes: number | null };
+  checkoutEnabled: boolean; keyId: string | null; signedIn: boolean;
+  offers: { interval: "monthly" | "yearly"; amount: number; currency: string }[];
+  features: { key: string; label: string; free: string; pro: string }[];
+}

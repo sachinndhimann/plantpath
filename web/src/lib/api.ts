@@ -27,9 +27,14 @@ export function deviceId(): string {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
+}
+
+/** True when the API refused because the feature is part of PlantPath Pro (HTTP 402). */
+export function isProRequired(e: unknown): e is ApiError {
+  return e instanceof ApiError && e.code === "pro_required";
 }
 
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
@@ -47,13 +52,15 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   }
   if (!res.ok) {
     let msg = `Something went wrong (${res.status}).`;
+    let code: string | undefined;
     try {
       const j = await res.json();
       if (typeof j.detail === "string") msg = j.detail;
+      else if (j.detail && typeof j.detail.message === "string") { msg = j.detail.message; code = j.detail.code; }
       else if (Array.isArray(j.detail)) msg = j.detail.map((d: { msg: string }) => d.msg).join(", ");
     } catch {}
     if (res.status >= 500) msg = "The PlantPath server isn't responding. Is the API running?";
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, code);
   }
   return res.json() as Promise<T>;
 }
