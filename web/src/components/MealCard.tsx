@@ -37,7 +37,7 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
           <DishArt art={r.art} hue={r.hue} title={r.title} />
         </Link>
       ) : (
-        <div className="art" style={{ display: "grid", placeItems: "center", background: "var(--cream-2)", borderRadius: 12 }}><Icon name="pot" size={28} stroke="var(--ink-2)" /></div>
+        <div className="art" style={{ display: "grid", placeItems: "center", background: "var(--cream-2)", borderRadius: 12, height: 72, aspectRatio: "auto" }}><Icon name="pot" size={28} stroke="var(--ink-2)" /></div>
       )}
       <div className="stack-sm" style={{ gap: 2 }}>
         <span className="slot-label">{tr(SLOT_LABEL[meal.slot])}{isNext && ` · ${tr("up next")}`}</span>
@@ -215,7 +215,7 @@ function SwapSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void;
       onDone();
     } catch (e) { setErr((e as Error).message); }
   }
-  const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+  const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
   return (
     <Sheet title={meal.recipe ? tr("Swap this meal") : tr("Plan a plant-based meal")} onClose={onClose}>
       <div className="stack">
@@ -233,7 +233,7 @@ function SwapSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void;
               <b>{o.title}</b>
               <span className="tiny muted tnum">{fmtNum(o.perServing.protein, 1)} {tr("g protein")} · {fmtNum(o.perServing.energy)} {tr("kcal")} · {o.minutes} {tr("min")} · {rupees(o.costPerServing)}</span>
               {meal.recipe && (
-                <span className="row tiny" style={{ gap: 6 }}>
+                <span className="tiny" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4 }}>
                   {o.similarProtein && <span className="badge green">{tr("Similar protein")}</span>}
                   <span className="tnum muted">{sign(o.delta.protein)} {tr("g protein")}, {sign(o.delta.energy)} {tr("kcal")}, {o.delta.cost >= 0 ? "+" : "−"}₹{Math.abs(Math.round(o.delta.cost))}</span>
                 </span>

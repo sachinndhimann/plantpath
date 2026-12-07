@@ -98,9 +98,9 @@ function PlanInner() {
         <div className="card flat"><span className="small muted">{tr("Estimated cost")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{rupees(data.weekCost)}</b>
           <span className={`tiny ${overBudget ? "" : "muted"}`}>{data.weeklyBudget ? (overBudget ? tr("Above your {n} budget", { n: rupees(data.weeklyBudget) }) : tr("Within your {n} budget", { n: rupees(data.weeklyBudget) })) : tr("No budget set")}</span></div>
         <div className="card flat"><span className="small muted">{tr("Avg energy / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("energy"))} {tr("kcal")}</b>
-          <span className="tiny muted">{plantCount < data.meals.length ? tr("Planned recipes only, not your own meals") : `${tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.energy.value}` : ""}`}</span></div>
+          <span className="tiny muted">{`${plantCount < data.meals.length ? tr("Planned recipes only") : tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.energy.value}` : ""}`}</span></div>
         <div className="card flat"><span className="small muted">{tr("Avg protein / day")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{fmtNum(avg("protein"))} g</b>
-          <span className="tiny muted">{plantCount < data.meals.length ? tr("Planned recipes only") : targets ? `${tr("Estimate")} ${targets.protein.value} g` : ""}</span></div>
+          <span className="tiny muted">{`${plantCount < data.meals.length ? tr("Planned recipes only") : tr("From planned meals")}${targets ? ` · ${tr("estimate")} ${targets.protein.value} g` : ""}`}</span></div>
         <div className="card flat"><span className="small muted">{tr("Plant-based meals")}</span><b className="num" style={{ display: "block", fontSize: 22 }}>{tr("{a} of {b}", { a: String(plantCount), b: String(data.meals.length) })}</b>
           <span className="tiny muted">{tr("At your chosen pace")}</span></div>
       </div>
