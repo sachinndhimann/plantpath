@@ -422,3 +422,32 @@ def test_pro_checkout_verify_webhook_and_cancel(client, monkeypatch):
     assert client.get("/billing").json()["complimentary"] is True
     client.delete("/me")
     client.cookies.clear()
+
+
+# ------------------------------------------------------------ plan meets targets
+
+def test_plan_portions_meet_protein_target(client):
+    """A man with a high energy estimate: one serving of each meal falls short, so the
+    planner sizes portions until each day's plan reaches the protein estimate."""
+    h = hdr()
+    prof = {**PROFILE, "refGroup": "man", "activity": "high", "household": 1, "goals": [], "weeklyBudget": 3000,
+            "weightKg": 80, "heightCm": 178}
+    assert client.put("/me/profile", json=prof, headers=h).status_code == 200
+    targets = client.get("/me/targets", headers=h).json()
+    plan = client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).json()
+    for d in plan["days"]:
+        assert d["planned"]["protein"] >= targets["protein"]["value"], d
+        assert d["planned"]["energy"] <= targets["energy"]["value"] * 1.15, d
+    m = plan["meals"][0]
+    assert m["planPortion"] > 1 and m["servings"] >= m["planPortion"]
+    today = client.get(f"/today?date={date.today().isoformat()}", headers=h).json()
+    assert today["planned"]["protein"] >= targets["protein"]["value"]
+    # Quick-logging the planned portion counts the same amount as planned
+    client.post(f"/plan/meals/{m['id']}/log", json={"status": "eaten", "portion": m["planPortion"]}, headers=h)
+    log = client.get(f"/today?date={m['date']}", headers=h).json()["logs"][0]
+    assert log["portion"] == m["planPortion"]
+
+
+def test_health_reports_database(client):
+    r = client.get("/health").json()
+    assert r["ok"] and r["database"] == "sqlite" and "warning" not in r

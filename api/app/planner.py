@@ -1,6 +1,7 @@
 """Rule-based, deterministic 7-day meal planner and swap suggestions."""
 from __future__ import annotations
 
+import math
 import random
 from datetime import date, timedelta
 
@@ -10,6 +11,24 @@ SLOTS_3 = ["breakfast", "lunch", "dinner"]
 SLOTS_4 = ["breakfast", "lunch", "snack", "dinner"]
 PLANT_PRIORITY = ["dinner", "lunch", "breakfast", "snack"]
 QUICK_MAX_MIN = 30
+PORTION_STEP = 0.25
+MAX_PORTION = 2.0
+
+
+def day_portion(chosen: list[dict], targets: dict | None, share: float) -> float:
+    """Servings per planned meal so the day's planned meals reach the protein estimate and
+    come close to the energy estimate. `share` is the part of the day the plan covers
+    (e.g. 2 of 3 meals at a gradual pace). One recipe serving is a standard portion, so
+    someone with a 2,900 kcal estimate needs more than one serving of each meal."""
+    if not targets or not chosen:
+        return 1.0
+    protein = sum(i["perServing"].get("protein", 0) for i in chosen)
+    energy = sum(i["perServing"].get("energy", 0) for i in chosen)
+    need_p = targets["protein"]["value"] * share
+    need_e = targets["energy"]["value"] * share
+    by_protein = math.ceil(need_p / protein / PORTION_STEP) * PORTION_STEP if protein else 1.0
+    by_energy = round(need_e / energy / PORTION_STEP) * PORTION_STEP if energy else 1.0
+    return min(MAX_PORTION, max(1.0, by_protein, by_energy))
 
 
 def slots_for(profile: dict) -> list[str]:
@@ -75,7 +94,8 @@ def _score(r: dict, info: dict, profile: dict, rng: random.Random) -> float:
     return s
 
 
-def generate_plan(profile: dict, recipes: list[dict], start: date, seed: str) -> list[dict]:
+def generate_plan(profile: dict, recipes: list[dict], start: date, seed: str,
+                  targets: dict | None = None) -> list[dict]:
     rng = random.Random(seed)
     meals = []
     use_count: dict[str, int] = {}
@@ -86,6 +106,8 @@ def generate_plan(profile: dict, recipes: list[dict], start: date, seed: str) ->
         day = start + timedelta(days=d)
         today_ids: set[str] = set()
         plant = plant_slots_for_day(profile, d)
+        day_meals: list[dict] = []
+        chosen: list[dict] = []
         for slot in slots_for(profile):
             recipe_id = None
             if slot in plant and cache[slot]:
@@ -99,8 +121,16 @@ def generate_plan(profile: dict, recipes: list[dict], start: date, seed: str) ->
                 use_count[recipe_id] = use_count.get(recipe_id, 0) + 1
                 today_ids.add(recipe_id)
                 prev_day[slot] = recipe_id
-            meals.append({"date": day.isoformat(), "slot": slot, "recipeId": recipe_id,
-                          "servings": household if recipe_id else 0, "status": "planned", "portion": 1})
+                chosen.append(best[1])
+            day_meals.append({"date": day.isoformat(), "slot": slot, "recipeId": recipe_id,
+                              "servings": household if recipe_id else 0, "status": "planned", "portion": 1})
+        f = day_portion(chosen, targets, len(chosen) / len(slots_for(profile)))
+        for m in day_meals:
+            if m["recipeId"]:
+                m["planPortion"] = f
+                # The user eats f servings; everyone else in the household one each.
+                m["servings"] = max(1, math.ceil(household - 1 + f))
+        meals.extend(day_meals)
     return meals
 
 

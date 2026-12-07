@@ -39,3 +39,11 @@ export function fmtNum(v: number | undefined, digits = 0): string {
 }
 
 export const SLOT_LABEL: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", snack: "Snack", dinner: "Dinner" };
+
+/** 1 → "1 serving", 1.5 → "1½ servings", 0.75 → "¾ serving". */
+export function servingsLabel(n: number): string {
+  const whole = Math.floor(n), frac = Math.round((n - whole) * 4) / 4;
+  const f = frac === 0.25 ? "¼" : frac === 0.5 ? "½" : frac === 0.75 ? "¾" : "";
+  const txt = whole === 0 && f ? f : `${whole}${f}`;
+  return `${txt} ${n > 1 ? "servings" : "serving"}`;
+}

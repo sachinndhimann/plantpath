@@ -27,6 +27,8 @@ export interface RecipeDetail extends Omit<RecipeCard, "minutes"> {
 export interface Meal {
   id: number; date: string; slot: Slot; recipeId: string | null; servings: number;
   status: "planned" | "eaten" | "partial" | "skipped" | "other"; portion: number; swapReason: string | null;
+  /** Suggested servings for you, sized to your protein and energy estimates. */
+  planPortion: number;
   recipe: RecipeCard | null;
 }
 

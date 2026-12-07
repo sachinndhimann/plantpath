@@ -6,6 +6,7 @@ launch.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import uuid
@@ -44,6 +45,7 @@ app.add_middleware(
 )
 
 router = APIRouter()
+log = logging.getLogger("plantpath")
 API_PREFIX = "/api"  # Vercel routes /api/* to this service with the prefix kept
 
 ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -60,6 +62,10 @@ def current_user(x_user_id: Optional[str] = Header(None), pp_session: Optional[s
         u = s.get(db.User, uid)
         if u:
             return u
+        # A valid session for an account this server can't find. On Vercel this happens when
+        # no DATABASE_URL is set and the request lands on an instance with its own empty /tmp DB.
+        log.warning("Session for missing user %s (database: %s)", uid, db.DATABASE_KIND)
+        raise HTTPException(401, "We couldn't load your account. Please sign in again.")
     if not x_user_id:
         raise HTTPException(401, "Please sign in")
     if not auth.ALLOW_GUEST:
@@ -128,7 +134,8 @@ def profile_of(u: db.User) -> dict:
 def meal_out(m: db.Meal, recipes_by_id: dict, states: dict, allergies: list[str]) -> dict:
     r = recipes_by_id.get(m.recipe_id or "")
     out = {"id": m.id, "date": m.date, "slot": m.slot, "recipeId": m.recipe_id, "servings": m.servings,
-           "status": m.status, "portion": m.portion, "swapReason": m.swap_reason, "recipe": None}
+           "status": m.status, "portion": m.portion, "planPortion": m.plan_portion or 1,
+           "swapReason": m.swap_reason, "recipe": None}
     if r:
         st = states.get(r["id"])
         info = compute_recipe(r, None, st.subs if st else None, allergies)
@@ -140,7 +147,11 @@ def meal_out(m: db.Meal, recipes_by_id: dict, states: dict, allergies: list[str]
 
 @router.get("/health")
 def health():
-    return {"ok": True}
+    out = {"ok": True, "database": db.DATABASE_KIND}
+    if db.EPHEMERAL:
+        out["warning"] = ("No DATABASE_URL: data is kept in a temporary file per server instance, "
+                          "so accounts and plans can disappear or not be found. Set DATABASE_URL to Postgres.")
+    return out
 
 
 @router.get("/catalog/ingredients")
@@ -529,16 +540,22 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
         if (m.date, m.slot) not in logged:
             s.delete(m)
     seed = f"{u.id}:{start.isoformat()}:{len(existing)}"
-    for m in generate_plan(u.profile, all_recipes(s, u.id), start, seed):
+    targets = compute_targets(u.profile, u.target_overrides)
+    for m in generate_plan(u.profile, all_recipes(s, u.id), start, seed, targets):
         if (m["date"], m["slot"]) in logged:
             continue
         s.add(db.Meal(user_id=u.id, date=m["date"], slot=m["slot"], recipe_id=m["recipeId"],
-                      servings=m["servings"], status="planned", portion=1))
+                      servings=m["servings"], status="planned", portion=1, plan_portion=m.get("planPortion")))
     u.plan_start = start.isoformat()
     u.plan_accepted_at = None
     s.add(u)
     s.commit()
     return get_plan(u, s)
+
+
+def _eat_portion(m: dict) -> float:
+    """Servings counted for a meal: what was logged, else the planned portion."""
+    return m["portion"] if m["status"] in ("eaten", "partial", "other") else m["planPortion"]
 
 
 @router.get("/plan")
@@ -553,7 +570,7 @@ def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_ses
     for m in out:
         d = days.setdefault(m["date"], {"date": m["date"], "planned": {}, "cost": 0.0})
         if m["recipe"] and m["status"] != "skipped":
-            d["planned"] = add_nutrients(d["planned"], scale_nutrients(m["recipe"]["perServing"], m["portion"]))
+            d["planned"] = add_nutrients(d["planned"], scale_nutrients(m["recipe"]["perServing"], _eat_portion(m)))
             cost = m["recipe"]["costPerServing"] * m["servings"]
             d["cost"] += cost
             week_cost += cost
@@ -777,7 +794,7 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
     planned: dict = {}
     for m in meals:
         if m["recipe"] and m["status"] != "skipped":
-            planned = add_nutrients(planned, m["recipe"]["perServing"])
+            planned = add_nutrients(planned, scale_nutrients(m["recipe"]["perServing"], _eat_portion(m)))
     targets = compute_targets(u.profile, u.target_overrides)
     logged = [m for m in meals if m["status"] != "planned"]
     has_b12 = _has_b12_source(s, u)
