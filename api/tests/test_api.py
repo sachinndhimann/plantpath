@@ -310,3 +310,19 @@ def test_forged_session_cookie_is_ignored(client):
     client.cookies.set("pp_session", "not-a-real-token")
     assert client.get("/me").status_code == 401
     client.cookies.clear()
+
+
+def test_affiliate_links_are_flagged_and_do_not_change_order(client, monkeypatch):
+    h = hdr()
+    before = [p["id"] for p in client.get("/products", params={"sort": "protein-value"}, headers=h).json()["products"]]
+    plain = client.get("/products/so-good-soy-unsweetened-1l", headers=h).json()
+    assert plain["affiliate"] is False and "tag=" not in plain["url"]
+    monkeypatch.setenv("AMAZON_ASSOCIATE_TAG", "plantpath-21")
+    monkeypatch.setenv("AFFILIATE_LINKS", '{"proskii-double-chocolate": "https://proskii.in/?ref=plantpath", "chanza-protein-chunks-200g": "http://insecure"}')
+    res = client.get("/products", params={"sort": "protein-value"}, headers=h).json()
+    assert [p["id"] for p in res["products"]] == before and res["affiliateLinks"] is True
+    by = {p["id"]: p for p in res["products"]}
+    assert by["so-good-soy-unsweetened-1l"]["url"].endswith("tag=plantpath-21") and by["so-good-soy-unsweetened-1l"]["affiliate"]
+    assert by["proskii-double-chocolate"]["url"] == "https://proskii.in/?ref=plantpath"
+    assert by["chanza-protein-chunks-200g"]["affiliate"] is False  # non-https override ignored
+    assert by["hello-tempayy-natural-cubes"]["affiliate"] is False  # no Cuelinks ID set

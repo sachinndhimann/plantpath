@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
 from . import auth, db
+from .affiliate import affiliate_url
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
 from .data.products import CATEGORIES as PRODUCT_CATEGORIES, CHECKED_AT as PRODUCTS_CHECKED_AT, PRODUCTS, PRODUCTS_BY_ID
@@ -912,7 +913,16 @@ def product_out(p: dict, saved: set[str]) -> dict:
     unit_factor = p["packSize"] / 100 if p["packSize"] and p["packUnit"] in ("g", "ml") else None
     protein_per_100rs = round(prot * unit_factor / p["price"] * 100, 1) if prot and unit_factor else None
     serving_protein = round(prot * p["servingSize"] / 100, 1) if prot and p["servingSize"] else None
-    return {**p, "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
+    url, is_aff = affiliate_url(p["url"], p["id"])
+    where = []
+    for w in p["where"]:
+        if w.get("url"):
+            wurl, waff = affiliate_url(w["url"], p["id"] if w["url"] == p["url"] else None)
+            where.append({**w, "url": wurl, "affiliate": waff})
+        else:
+            where.append({**w, "affiliate": False})
+    return {**p, "url": url, "affiliate": is_aff, "where": where,
+            "proteinPerServing": serving_protein, "proteinPer100Rs": protein_per_100rs, "saved": p["id"] in saved}
 
 
 @router.get("/products")
@@ -928,7 +938,8 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
         out.sort(key=lambda p: p["price"])
     elif sort == "protein":
         out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
-    return {"products": out, "categories": PRODUCT_CATEGORIES, "checkedAt": PRODUCTS_CHECKED_AT}
+    return {"products": out, "categories": PRODUCT_CATEGORIES, "checkedAt": PRODUCTS_CHECKED_AT,
+            "affiliateLinks": any(p["affiliate"] for p in out)}
 
 
 @router.get("/products/{pid}")

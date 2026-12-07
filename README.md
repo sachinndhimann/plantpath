@@ -105,6 +105,9 @@ unless noted. Vercel only applies variables to new deployments, so **redeploy** 
 | `SESSION_DAYS` | api | `30` | How long someone stays signed in. |
 | `COOKIE_SECURE` | api | `true` on Vercel, `false` locally | Leave as is. Only for unusual HTTP-only setups. |
 | `CORS_ORIGINS` | api | `http://localhost:3000` | Not needed on Vercel (same domain). Only if another site must call the API directly; comma-separated origins. |
+| `AMAZON_ASSOCIATE_TAG` | api | empty | Your Amazon.in Associates tracking ID (e.g. `yourname-21`). Adds `?tag=` to Amazon buy links and labels them "Affiliate link". |
+| `CUELINKS_CID` | api | empty | Your Cuelinks publisher ID. Sends non-Amazon buy links through Cuelinks (pays only for merchants in its network, e.g. BigBasket) and labels them. |
+| `AFFILIATE_LINKS` | api | empty | JSON of direct brand deals, `{"product-id": "https://brand.in/?ref=you"}`. Wins over the two above. Must be `https://`. Product IDs are in `api/app/data/products.py`. |
 | `API_URL` | web | `http://localhost:8000` | Local development only: where Next.js proxies `/api/*`. Ignored on Vercel, where `vercel.json` routes `/api/*`. |
 
 Vercel sets `VERCEL`, `VERCEL_ENV` and friends itself; don't add them.

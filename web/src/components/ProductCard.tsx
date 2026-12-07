@@ -64,13 +64,14 @@ export default function ProductCard({ p, compared, onCompare }: { p: Product; co
         )}
       </div>
       <div className="row" style={{ gap: 6 }}>
-        <a className="btn sm" href={p.url} target="_blank" rel="noopener noreferrer" style={{ flex: 1 }}>
+        <a className="btn sm" href={p.url} target="_blank" rel={p.affiliate ? "noopener noreferrer sponsored" : "noopener noreferrer"} style={{ flex: 1 }}>
           Buy on {p.retailer.replace(" website", "")} <Icon name="arrow" size={15} />
         </a>
         <button className="btn sm secondary" aria-pressed={compared} onClick={onCompare} aria-label={compared ? `Remove ${p.name} from comparison` : `Compare ${p.name}`}>
           {compared ? <Icon name="check" size={16} /> : <Icon name="plus" size={16} />} Compare
         </button>
       </div>
+      {p.affiliate && <span className="tiny muted">Affiliate link: PlantPath may earn a commission.</span>}
     </article>
   );
 }
