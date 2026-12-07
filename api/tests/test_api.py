@@ -796,3 +796,34 @@ def test_expired_push_subscriptions_are_removed(client, monkeypatch):
     monkeypatch.setattr(push, "send", lambda s, kind: "gone")
     assert client.post("/push/test", headers=h).json() == {"sent": 0}
     assert client.get("/push/config", headers=h).json()["devices"] == 0
+
+
+def test_free_trial_once_per_signed_in_account(client, monkeypatch):
+    from app import auth, billing
+
+    monkeypatch.setenv("TRIAL_DAYS", "7")
+    client.cookies.clear()
+    assert client.post("/billing/trial").status_code == 401  # guests can't start one
+    monkeypatch.setattr(auth, "verify_google_token", lambda cred: fake_claims(sub="trial-sub", email="trial@example.com"))
+    client.post("/auth/google", json={"credential": "x" * 30})
+    b = client.get("/billing").json()
+    assert b["plan"] == "free" and b["trial"]["available"] and b["trial"]["days"] == 7
+    r = client.post("/billing/trial")
+    assert r.status_code == 200
+    b = client.get("/billing").json()
+    assert b["plan"] == "pro" and b["trial"]["active"] and b["trial"]["until"] and not b["trial"]["available"]
+    assert b["limits"]["ownRecipes"] is None
+    assert client.post("/billing/trial").status_code == 400  # already on Pro
+    # Once it ends, it can't be started again.
+    from sqlmodel import Session, select
+    from app import db
+    with Session(db.engine) as s:
+        u = s.exec(select(db.User).where(db.User.google_sub == "trial-sub")).one()
+        u.trial_until = 1
+        s.add(u)
+        s.commit()
+    b = client.get("/billing").json()
+    assert b["plan"] == "free" and not b["trial"]["available"]
+    assert client.post("/billing/trial").status_code == 400
+    monkeypatch.setenv("TRIAL_DAYS", "0")
+    assert billing.trial_days() == 0

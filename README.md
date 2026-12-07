@@ -112,6 +112,7 @@ unless noted. Vercel only applies variables to new deployments, so **redeploy** 
 | `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | api | empty | Razorpay API keys (Dashboard → Account & Settings → API keys). Use test keys first. Pro checkout stays off until these and a plan id are set. |
 | `RAZORPAY_PLAN_MONTHLY` / `RAZORPAY_PLAN_YEARLY` | api | empty | `plan_…` ids from Dashboard → Subscriptions → Plans. Set one or both; the price shown in the app is read from the plan. |
 | `RAZORPAY_WEBHOOK_SECRET` | api | empty | Secret of a webhook pointing at `https://<your-domain>/api/billing/webhook` with the `subscription.*` events. Keeps renewals and cancellations in sync. |
+| `TRIAL_DAYS` | api | `7` | Length of the free Pro trial for signed-in accounts (one per account, no card). `0` turns it off. |
 | `PRO_EMAILS` | api | empty | Comma-separated Google emails that get Pro without paying (you, testers, a nutritionist). |
 | `GRIEVANCE_EMAIL` | api | empty | Contact shown on `/privacy` and in Profile for privacy requests and complaints (DPDP). Set it before launch. |
 | `LABELS_TOKEN` | api | empty | Any long random string (`openssl rand -hex 32`). Protects the scheduled jobs for the label reader and reminders. See [Scheduled jobs](#scheduled-jobs-and-one-time-setup). |

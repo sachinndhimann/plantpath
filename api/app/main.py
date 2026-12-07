@@ -1529,6 +1529,19 @@ def billing_status(u: db.User = Depends(current_user)):
             "offers": billing.offers(), "features": billing.FEATURES, "signedIn": bool(u.google_sub)}
 
 
+@router.post("/billing/trial")
+def billing_trial(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    if not u.google_sub:
+        raise HTTPException(401, "Sign in with Google first, so your trial stays with your account.")
+    try:
+        billing.start_trial(u)
+    except billing.BillingError as e:
+        raise HTTPException(400, str(e))
+    s.add(u)
+    s.commit()
+    return billing.status(u)
+
+
 class SubscribeIn(BaseModel):
     interval: Literal["monthly", "yearly"]
 
@@ -1537,7 +1550,7 @@ class SubscribeIn(BaseModel):
 def billing_subscribe(body: SubscribeIn, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     if not u.google_sub:
         raise HTTPException(401, "Sign in with Google first, so Pro stays with your account on every device.")
-    if billing.is_pro(u):
+    if billing.has_paid(u):
         raise HTTPException(400, "You already have PlantPath Pro.")
     try:
         sub = billing.create_subscription(u, body.interval)

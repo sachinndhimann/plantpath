@@ -36,13 +36,14 @@ export default function PricingPage() {
   const { reload: reloadMe } = useMe();
   const toast = useToast();
   const { data: b, error, loading, reload } = useApi<Billing>("/billing");
-  const [busy, setBusy] = useState<Interval | "cancel" | null>(null);
+  const [busy, setBusy] = useState<Interval | "cancel" | "trial" | null>(null);
 
   if (error && !b) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !b) return <LoadingBlock rows={4} />;
   if (!b) return null;
 
   const pro = b.plan === "pro";
+  const trialling = b.trial.active;
   const monthly = b.offers.find((o) => o.interval === "monthly");
   const yearly = b.offers.find((o) => o.interval === "yearly");
   const yearlySaving = monthly && yearly ? Math.round((1 - yearly.amount / (monthly.amount * 12)) * 100) : 0;
@@ -83,6 +84,16 @@ export default function PricingPage() {
     }
   }
 
+  async function startTrial() {
+    setBusy("trial");
+    try {
+      await api("/billing/trial", { method: "POST" });
+      toast(`Your ${b!.trial.days}-day Pro trial has started.`);
+      await refreshAll();
+    } catch (e) { toast((e as Error).message); }
+    setBusy(null);
+  }
+
   async function cancel() {
     setBusy("cancel");
     try {
@@ -102,7 +113,14 @@ export default function PricingPage() {
         </div>
       </div>
 
-      {pro && (
+      {trialling && (
+        <div style={{ marginBottom: 18 }}>
+          <Callout kind="info" title="Your free Pro trial is on">
+            {`Pro is free until ${longDate(b.trial.until)}. Nothing is charged and nothing renews on its own.`}
+          </Callout>
+        </div>
+      )}
+      {pro && !trialling && (
         <div style={{ marginBottom: 18 }}>
           <Callout kind="info" title="You have PlantPath Pro">
             {b.complimentary ? "Pro is switched on for your account."
@@ -129,14 +147,23 @@ export default function PricingPage() {
           ) : <p className="price-big muted" style={{ fontSize: 20 }}>{b.checkoutEnabled ? "Prices unavailable" : "Coming soon"}</p>}
           <p className="small muted">Longer progress trends and unlimited recipes of your own. Cancel any time.</p>
 
-          {!pro && b.checkoutEnabled && b.signedIn && (
+          {!pro && b.trial.available && b.signedIn && (
+            <div>
+              <button className="btn" disabled={!!busy} onClick={startTrial}>{busy === "trial" ? "Starting…" : `Try Pro free for ${b.trial.days} days`}</button>
+              <p className="tiny muted">No card needed. It simply ends after {b.trial.days} days.</p>
+            </div>
+          )}
+          {!pro && b.trial.available && !b.signedIn && (
+            <p className="small"><Link href="/profile" className="link">Sign in with Google</Link> to try Pro free for {b.trial.days} days. No card needed.</p>
+          )}
+          {(!pro || trialling) && b.checkoutEnabled && b.signedIn && (
             <div className="row" style={{ gap: 8 }}>
               {monthly && <button className="btn" disabled={!!busy} onClick={() => subscribe("monthly")}>{busy === "monthly" ? "Opening…" : "Go Pro monthly"}</button>}
               {yearly && <button className={monthly ? "btn secondary" : "btn"} disabled={!!busy} onClick={() => subscribe("yearly")}>
                 {busy === "yearly" ? "Opening…" : `Go Pro yearly${yearlySaving > 0 ? ` (save ${yearlySaving}%)` : ""}`}</button>}
             </div>
           )}
-          {!pro && b.checkoutEnabled && !b.signedIn && (
+          {(!pro || trialling) && b.checkoutEnabled && !b.signedIn && (
             <p className="small"><Link href="/profile" className="link">Sign in with Google</Link> first, so Pro stays with your account on every device.</p>
           )}
           {!pro && !b.checkoutEnabled && <p className="tiny muted">Payments aren&apos;t switched on yet. Free features work as usual.</p>}

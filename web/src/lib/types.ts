@@ -80,7 +80,8 @@ export type NutrientInfo = { education: Edu[]; references: { title: string; url:
 
 export interface Billing {
   plan: "free" | "pro"; complimentary: boolean; proUntil: string | null; subscriptionStatus: string | null;
-  cancelAtPeriodEnd: boolean; limits: { historyDays: number; ownRecipes: number | null };
+  cancelAtPeriodEnd: boolean; trial: { days: number; available: boolean; active: boolean; until: string | null };
+  limits: { historyDays: number; ownRecipes: number | null };
   checkoutEnabled: boolean; keyId: string | null; signedIn: boolean;
   offers: { interval: "monthly" | "yearly"; amount: number; currency: string }[];
   features: { key: string; label: string; free: string; pro: string }[];
