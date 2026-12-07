@@ -14,6 +14,7 @@ keep a grocery list and pantry, and compare plant-based products.
 | `api/` | FastAPI backend. Deterministic nutrition and cost maths, rule-based meal planner, swaps, logging, grocery/pantry, progress, supplements, data export/delete. SQLite locally (`DATABASE_URL` for Postgres). |
 | `api/app/data/` | Seed content: ingredients (IFCT 2017-style values), 19 Indian recipes, nutrient education, and real vegan products sold in India (seller listings read 7 Dec 2026). This is what the nutritionist reviews. |
 | `web/` | Next.js 16 front end. Responsive layout (bottom tabs on phones, sidebar on desktop), PWA manifest and offline app shell. |
+| `docs/PRODUCT_FINDER.md` | Latest output of the daily product finder: cheapest 20 per category and category coverage. |
 | `docs/PRODUCT_REVIEW.md` | Review of the product handoff: what's built, decisions and open questions. |
 
 ## Run it locally
@@ -112,6 +113,10 @@ unless noted. Vercel only applies variables to new deployments, so **redeploy** 
 | `RAZORPAY_PLAN_MONTHLY` / `RAZORPAY_PLAN_YEARLY` | api | empty | `plan_…` ids from Dashboard → Subscriptions → Plans. Set one or both; the price shown in the app is read from the plan. |
 | `RAZORPAY_WEBHOOK_SECRET` | api | empty | Secret of a webhook pointing at `https://<your-domain>/api/billing/webhook` with the `subscription.*` events. Keeps renewals and cancellations in sync. |
 | `PRO_EMAILS` | api | empty | Comma-separated Google emails that get Pro without paying (you, testers, a nutritionist). |
+| `GRIEVANCE_EMAIL` | api | empty | Contact shown on `/privacy` and in Profile for privacy requests and complaints (DPDP). Set it before launch. |
+| `LABELS_TOKEN` | api | empty | Any long random string (`openssl rand -hex 32`). Protects the scheduled jobs for the label reader and reminders. See [Scheduled jobs](#scheduled-jobs-and-one-time-setup). |
+| `ANTHROPIC_API_KEY` | api | empty | Optional. Lets the label reader read nutrition panels from pack photos. Without it only page text is read. `LABEL_VISION_MODEL` overrides the model. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | api | empty | Web Push keys for reminders. Generate once with `npx web-push generate-vapid-keys`. Reminders stay hidden until both are set. `VAPID_SUBJECT` (a `mailto:` or https URL) is optional and defaults to `GRIEVANCE_EMAIL`. |
 | `API_URL` | web | `http://localhost:8000` | Local development only: where Next.js proxies `/api/*`. Ignored on Vercel, where `vercel.json` routes `/api/*`. |
 
 Vercel sets `VERCEL`, `VERCEL_ENV` and friends itself; don't add them.
@@ -122,6 +127,63 @@ Pro is defined in `api/app/billing.py` (limits and the comparison table in one p
 logging, recipes, products, grocery list, every safety note and data export/deletion. Pro adds 30 and 90 day progress
 trends and unlimited own recipes (Free: 3). Pro needs Google sign-in, so it follows the account across devices.
 To switch on payments: create the plan(s) in Razorpay, set the Razorpay variables above, add the webhook, redeploy.
+
+### Scheduled jobs and one-time setup
+
+Some features are built but stay idle until you do the setup below. Nothing here is automatic on Vercel, because serverless
+functions can't run background work, so GitHub Actions call the app on a schedule.
+
+**1. Add two GitHub secrets** (repo → Settings → Secrets and variables → Actions → New repository secret):
+
+| Secret | Value |
+| --- | --- |
+| `SITE_URL` | `https://plantpath-nu.vercel.app` (your live domain, no trailing slash) |
+| `LABELS_TOKEN` | Exactly the same value as the `LABELS_TOKEN` variable in Vercel |
+
+Without them the jobs below just print "skipping". After adding secrets, run each workflow once by hand: repo → Actions → pick the workflow → **Run workflow**.
+
+| Feature | Workflow | When | Also needs |
+| --- | --- | --- | --- |
+| **Label reader** fills the product compare table from seller pages (and pack photos) | `labels.yml` | daily, 03:00 IST | `LABELS_TOKEN` in Vercel. Optional `ANTHROPIC_API_KEY` for photos. Seller values are never overwritten; photo-read values are flagged in the app. After the first run, spot-check a few products against the real packs. |
+| **Reminders** (gentle daily nudge, optional Sunday recap) | `reminders.yml` | every 15 minutes | `LABELS_TOKEN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` in Vercel. Then in the app: Profile → Reminders → turn on. Test on a real Android phone and, for iPhone, the app added to the Home Screen (iOS 16.4+). |
+| **Product finder** looks for new vegan products and ranks the cheapest 20 per category | `product-finder.yml` | daily, 03:30 IST | No secrets. Turn on repo → Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests" so it can open a PR with new finds. Details below. |
+
+#### Product finder
+
+`python -m app.finder` (run from `api/`) reads the seller catalogues in `api/app/data/finder_sources.py` (Shopify and
+WooCommerce stores). It keeps vegan food items we don't list yet, drafts catalogue entries from only what the seller
+states, and ranks the cheapest 20 products per category by price per 100 g (per litre for drinks).
+
+- The daily run shows the ranking and a coverage table (products per category) in the job summary, and as the
+  `product-finder-report` artifact. `docs/PRODUCT_FINDER.md` is the latest committed copy.
+- If there are new products, it opens a PR adding them to `api/app/data/product_candidates.json`. They are **drafts**:
+  check the pack and the listing, then copy the ones you want into `api/app/data/products.py`. The live catalogue is never
+  edited automatically.
+- Tofu, tempeh and seitan are vegan by nature; every other category needs the listing to say vegan, plant-based or dairy-free.
+- To add a seller, add one line to `finder_sources.py`. The run's "Sources checked" lines say when a source can't be reached
+  or has no public feed. Remove it then.
+- To publish a product in a category the app doesn't list yet (nut butters, protein powder, butter & ghee, plant cream, nutritional yeast), also add the category to `CATEGORIES` in `products.py`.
+
+#### Payments (Razorpay) checklist
+
+1. Create the Pro plans in Razorpay (live mode, ₹99 monthly and ₹999 yearly) and copy the **`plan_…` ids** (not `sub_…` subscription ids).
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_PLAN_MONTHLY`, `RAZORPAY_PLAN_YEARLY` in Vercel and redeploy.
+3. Check `https://<your-domain>/api/health?billing=1`. It lists any missing variable or plan error (never the values).
+4. Add the webhook: Razorpay → Webhooks → URL `https://<your-domain>/api/billing/webhook`, events `subscription.*`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
+5. Do one real ₹99 subscription yourself, check Profile shows Pro, then cancel it from Razorpay.
+
+#### Before launch (people and paperwork)
+
+- **Nutritionist review** of recipes, nutrient notes and tips. Content stays marked "pending review" until then.
+- **Lawyer review** of the privacy notice (`api/app/privacy.py`; bump `VERSION` when it changes) and where the database is hosted.
+- **Native-speaker review** of the Hindi and Punjabi text (`web/src/lib/lang/hi.ts`, `pa.ts`).
+- Product pack labels, image rights and recipe photo licensing (see `docs/PRODUCT_REVIEW.md`).
+
+### Languages
+
+English, Hindi and Punjabi. People pick one in Profile → Language; it's saved on the device. The English string is the key
+in `web/src/lib/i18n.ts`, so anything without a translation shows English. To translate a new screen, wrap its text with
+`const tr = useT()` and add the string to `lang/hi.ts` and `lang/pa.ts`. Recipe text, safety notes and the privacy notice are not translated yet.
 
 ### After the first deployment
 
