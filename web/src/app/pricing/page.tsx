@@ -147,13 +147,13 @@ export default function PricingPage() {
           ) : <p className="price-big muted" style={{ fontSize: 20 }}>{b.checkoutEnabled ? "Prices unavailable" : "Coming soon"}</p>}
           <p className="small muted">Longer progress trends and unlimited recipes of your own. Cancel any time.</p>
 
-          {!pro && b.trial.available && b.signedIn && (
+          {!pro && b.checkoutEnabled && b.trial.available && b.signedIn && (
             <div>
               <button className="btn" disabled={!!busy} onClick={startTrial}>{busy === "trial" ? "Starting…" : `Try Pro free for ${b.trial.days} days`}</button>
               <p className="tiny muted">No card needed. It simply ends after {b.trial.days} days.</p>
             </div>
           )}
-          {!pro && b.trial.available && !b.signedIn && (
+          {!pro && b.checkoutEnabled && b.trial.available && !b.signedIn && (
             <p className="small"><Link href="/profile" className="link">Sign in with Google</Link> to try Pro free for {b.trial.days} days. No card needed.</p>
           )}
           {(!pro || trialling) && b.checkoutEnabled && b.signedIn && (

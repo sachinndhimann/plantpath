@@ -65,6 +65,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const online = useOnline();
   const tr = useT();
   const [lang] = useLang();
+  useEffect(() => {
+    const names: [string, string][] = [["/plan", "My Plan"], ["/recipes", "Recipes"], ["/products", "Food & Products"], ["/progress", "Progress"],
+      ["/grocery", "Grocery & pantry"], ["/cook", "What to cook now"], ["/make", "Make it yourself"], ["/profile", "Profile & data"],
+      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
+    const hit = names.find(([p]) => path.startsWith(p));
+    document.title = hit ? `${hit[1]} · PlantPath` : "PlantPath";
+  }, [path]);
   useEffect(() => { document.documentElement.lang = lang === "en" ? "en-IN" : lang; }, [lang]);
   const { data: me, error, reload } = useApi<Me>("/me");
   const bare = path.startsWith("/onboarding") || path.startsWith("/signin") || path.startsWith("/privacy");
@@ -123,7 +130,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 </div>
               </header>
               <header className="appbar">
-                {path.startsWith("/recipes") ? <span /> : <form className="appsearch" role="search" onSubmit={(e) => {
+                {path.startsWith("/recipes") || path.startsWith("/products") ? <span /> : <form className="appsearch" role="search" onSubmit={(e) => {
                   e.preventDefault();
                   const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
                   router.push(q ? `/recipes?q=${encodeURIComponent(q)}` : "/recipes");

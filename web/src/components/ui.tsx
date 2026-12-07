@@ -96,6 +96,16 @@ export function LoadingBlock({ rows = 3 }: { rows?: number }) {
 
 export function ErrorState({ error, onRetry }: { error: ApiError | Error; onRetry?: () => void }) {
   const tr = useT();
+  if ((error as ApiError).status === 404) {
+    return (
+      <div className="empty" role="alert">
+        <Icon name="search" size={30} />
+        <h3>{tr("We couldn’t find that")}</h3>
+        <p className="muted small">{tr("It may have been removed, or the link is out of date.")}</p>
+        <Link className="btn secondary" href="/">{tr("Back to Home")}</Link>
+      </div>
+    );
+  }
   return (
     <div className="empty" role="alert">
       <Icon name="wifi" size={30} />
