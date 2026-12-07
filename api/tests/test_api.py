@@ -215,7 +215,7 @@ def test_products_and_value_sort(client):
     vals = [p["proteinPer100Rs"] for p in res["products"] if p["proteinPer100Rs"] is not None]
     assert vals == sorted(vals, reverse=True)
     assert any(p["brand"].startswith("Chanza") for p in res["products"])
-    assert all(p["url"].startswith("https://") and p["imageUrl"].startswith("https://") for p in res["products"])
+    assert all(p["url"].startswith("https://") and (p["imageUrl"] is None or p["imageUrl"].startswith("https://")) for p in res["products"])
     d = client.get("/products/urban-platter-firm-tofu-200g", headers=h).json()
     assert any(r["id"] == "palak-tofu" for r in d["recipes"])
     # Unknown pack size or serving never produces invented numbers.

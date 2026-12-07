@@ -44,7 +44,7 @@ export interface Me { account: { email: string; name: string | null; picture: st
 export interface Product {
   id: string; brand: string; name: string; category: string; packSize: number | null; packUnit: string; price: number;
   mrp: number | null; servingSize: number | null; per100: Nutrients; claims: string[]; ingredients: string; allergens: string;
-  veganLabelChecked: boolean; storage: string; checkedAt: string; retailer: string; url: string; imageUrl: string; affiliate: boolean;
+  veganLabelChecked: boolean; storage: string | null; checkedAt: string; retailer: string; url: string; imageUrl: string | null; affiliate: boolean;
   where: { name: string; url?: string; affiliate?: boolean }[]; sponsored?: boolean;
   notes: { author: string; text: string }[]; hue: string; proteinPerServing: number | null; proteinPer100Rs: number | null;
   saved: boolean; supplementNote?: string; recipes?: { id: string; title: string; art: DishArt; hue: string }[];
