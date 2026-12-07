@@ -118,6 +118,14 @@ export default function Home() {
           <p className="tiny muted">Share of today&apos;s estimate logged so far. Worth noticing over a week, not a single day.</p>
         </section>
 
+        <Link href="/cook" className="card row between" style={{ alignItems: "center", gap: 12, flexWrap: "nowrap" }} aria-label="What should I eat or cook right now?">
+          <span className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
+            <Icon name="pot" size={28} stroke="var(--leaf-dark)" />
+            <span><b>What should I eat now?</b><br /><span className="small muted">Pick what&apos;s in your kitchen and see what you can make.</span></span>
+          </span>
+          <Icon name="chev" size={16} />
+        </Link>
+
         <Link href="/recipes" className="promo" aria-label="Explore plant-based recipes">
           <DishArt art={promo?.art ?? "bowl"} hue={promo?.hue ?? "#d99b28"} title="Plant-based recipes" />
           <div className="in">
