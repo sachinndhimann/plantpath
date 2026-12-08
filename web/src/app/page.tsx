@@ -222,6 +222,7 @@ export default function Home() {
             <span style={{ minWidth: 0, flex: 1 }}><b className="small">{tr("Myths & FAQ")}</b><br /><span className="tiny muted">{tr("Calm answers when people question your plate.")}</span></span>
             <Icon name="chev" size={16} />
           </Link>
+          <p className="small" style={{ margin: "0 4px" }}><Link href="/why-vegan">{tr("Why plant-based? Explore four paths")}</Link></p>
           <ReviewNote />
         </section>
       </div>

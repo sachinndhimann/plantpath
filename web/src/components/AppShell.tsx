@@ -22,6 +22,7 @@ const MORE = [
   { href: "/nutrients", label: "Nutrient guide", icon: "shield" },
   { href: "/mens-health", label: "Men's health", icon: "heart" },
   { href: "/myths", label: "Myths & FAQ", icon: "chat" },
+  { href: "/why-vegan", label: "Why plant-based?", icon: "sprout" },
   { href: "/profile", label: "Profile & data", icon: "user" },
   { href: "/pricing", label: "PlantPath Pro", icon: "sprout" },
 ];
@@ -70,13 +71,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const names: [string, string][] = [["/plan", "My Plan"], ["/recipes", "Recipes"], ["/products", "Food & Products"], ["/progress", "Progress"],
       ["/grocery", "Grocery & pantry"], ["/cook", "What to cook now"], ["/make", "Make it yourself"], ["/profile", "Profile & data"],
-      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/mens-health", "Men's health"], ["/myths", "Myths & FAQ"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
+      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/mens-health", "Men's health"], ["/myths", "Myths & FAQ"], ["/why-vegan", "Why plant-based?"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
     const hit = names.find(([p]) => path.startsWith(p));
     document.title = hit ? `${hit[1]} · PlantPath` : "PlantPath";
   }, [path]);
   useEffect(() => { document.documentElement.lang = lang === "en" ? "en-IN" : lang; }, [lang]);
   const { data: me, error, reload } = useApi<Me>("/me");
-  const bare = path.startsWith("/onboarding") || path.startsWith("/signin") || path.startsWith("/privacy");
+  // /why-vegan is a public, standalone page: no app chrome, no sign-in or onboarding redirects.
+  const open = path.startsWith("/why-vegan");
+  const bare = open || path.startsWith("/onboarding") || path.startsWith("/signin") || path.startsWith("/privacy");
   const needsSignIn = error?.status === 401;
 
   useEffect(() => {
@@ -86,15 +89,16 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const onLost = () => { if (!isGuest() && !/^\/(signin|privacy)/.test(window.location.pathname)) router.replace("/signin"); };
+    const onLost = () => { if (!isGuest() && !/^\/(signin|privacy|why-vegan)/.test(window.location.pathname)) router.replace("/signin"); };
     window.addEventListener("plantpath:unauthorized", onLost);
     return () => window.removeEventListener("plantpath:unauthorized", onLost);
   }, [router]);
 
   useEffect(() => {
+    if (open) return;
     if (needsSignIn && !path.startsWith("/signin") && !path.startsWith("/privacy")) router.replace("/signin");
     else if (me && !me.profile && !bare && path !== "/profile") router.replace("/onboarding");
-  }, [me, needsSignIn, bare, path, router]);
+  }, [me, needsSignIn, bare, open, path, router]);
 
   const offline = !online && <div className="offline" role="status"><Icon name="wifi" size={16} /> {tr("You’re offline. Showing what was last loaded; logging needs a connection.")}</div>;
 
