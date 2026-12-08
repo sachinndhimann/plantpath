@@ -182,6 +182,73 @@ states, and ranks the cheapest 20 products per category by price per 100 g (per 
 4. Add the webhook: Razorpay → Webhooks → URL `https://<your-domain>/api/billing/webhook`, events `subscription.*`, and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
 5. Do one real ₹99 subscription yourself, check Profile shows Pro, then cancel it from Razorpay.
 
+#### Community (photo and video posts on S3) checklist
+
+Community lets people share what they cooked: up to 4 photos or one video of 60 seconds or less, plus details about the dish.
+Anyone can browse. Comments need Google sign-in, and **posting is Pro** (trial included). Until the three `COMMUNITY_S3_*`
+variables are set, the page shows "Coming soon".
+
+1. **Bucket.** AWS console → S3 → Create bucket. Region **Asia Pacific (Mumbai) `ap-south-1`**, a name like
+   `plantpath-community-media`, and **leave "Block all public access" on**. Nothing in it is public. The app hands out signed links.
+2. **Clean-up rule.** Bucket → Management → Create lifecycle rule. Name it `tmp-cleanup`, prefix `community/tmp/`,
+   "Expire current versions of objects" after **1 day**, and "Delete incomplete multipart uploads" after **1 day**.
+   Uploads that were never posted get deleted this way.
+3. **CORS** (Bucket → Permissions → CORS). Paste this and put in your own domains:
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://plantpath-nu.vercel.app", "http://localhost:3000"],
+       "AllowedMethods": ["POST", "GET", "HEAD"],
+       "AllowedHeaders": ["*"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+4. **IAM user, with access to this bucket only.** IAM → Users → Create user `plantpath-community` (no console access), then
+   Add permissions → Create inline policy → JSON (replace the bucket name):
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+       "Resource": "arn:aws:s3:::plantpath-community-media/community/*"
+     }]
+   }
+   ```
+   Then Security credentials → Create access key ("Application running outside AWS").
+5. **Vercel variables.** Vercel doesn't allow names that start with `AWS_`, so the app uses its own:
+
+   | Variable | Value |
+   | --- | --- |
+   | `COMMUNITY_S3_BUCKET` | the bucket name |
+   | `COMMUNITY_S3_REGION` | `ap-south-1` (the default) |
+   | `COMMUNITY_S3_KEY_ID` | the access key id (`AKIA…`) |
+   | `COMMUNITY_S3_SECRET` | the secret access key |
+   | `ADMIN_EMAILS` | comma-separated Google emails that can open **Community → Moderation** and hide or remove posts |
+   | `COMMUNITY_MEDIA_URL` | optional, recommended: your CloudFront URL, e.g. `https://d123.cloudfront.net` (step 6) |
+
+   Optional limits, with their defaults: `COMMUNITY_MAX_PHOTOS=4`, `COMMUNITY_PHOTO_MAX_MB=6`, `COMMUNITY_VIDEO_MAX_MB=100`,
+   `COMMUNITY_POSTS_PER_DAY=5`, `COMMUNITY_COMMENTS_PER_DAY=50`, `COMMUNITY_USER_QUOTA_MB=1000`, `COMMUNITY_HIDE_AFTER_REPORTS=3`.
+   Redeploy, then check that `https://<your-domain>/api/health` shows `"community": {"enabled": true, "missing": []}`.
+6. **CloudFront (recommended once people watch videos).** CloudFront → Create distribution. Origin = your bucket, with
+   **Origin access control** (let CloudFront update the bucket policy), Viewer protocol "Redirect HTTP to HTTPS", and the cache
+   policy "CachingOptimized". Put its `https://….cloudfront.net` address in `COMMUNITY_MEDIA_URL`. Media addresses are long
+   random ids that can't be guessed. When a post is removed, its files are deleted from S3, though CloudFront may keep serving
+   a cached copy for up to a day.
+
+**What it costs (Mumbai prices, roughly).** Storage is about $0.025 per GB-month, so 1,000 video posts (about 60 MB each) come to
+about $1.50/month. Bandwidth is the real cost: every video play downloads the whole clip. Straight from S3 that's about $0.11 per GB
+after the first 100 GB a month, so 5,000 plays (about 300 GB) cost about $22. CloudFront's free tier covers 1 TB a month. Photos
+are resized to 1600 px JPEG (about 300 KB) and the feed loads a 640 px copy, so they cost very little. Videos don't autoplay and
+only load when tapped.
+
+**Privacy and safety built in.** Photos are re-encoded on the server with EXIF removed, so no GPS, camera or time data gets through.
+The video boxes where phones store location (`udta`/`meta`) are blanked. Videos are checked to be MP4/MOV, 60 s or less (read from
+the file itself) and under the size cap. Posters show as first name plus last initial. A post hides itself after 3 reports from
+different people until a moderator restores or removes it. Deleting an account deletes that person's files too.
+
 #### Before launch (people and paperwork)
 
 - **Nutritionist review** of recipes, nutrient notes and tips. Content stays marked "pending review" until then.
