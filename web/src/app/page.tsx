@@ -216,6 +216,11 @@ export default function Home() {
               <Icon name="chev" size={16} />
             </Link>
           )}
+          <Link href="/myths" className="card row" style={{ textDecoration: "none", flexWrap: "nowrap", padding: 14 }}>
+            <span className="ic"><Icon name="chat" size={20} /></span>
+            <span style={{ minWidth: 0, flex: 1 }}><b className="small">{tr("Myths & FAQ")}</b><br /><span className="tiny muted">{tr("Calm answers when people question your plate.")}</span></span>
+            <Icon name="chev" size={16} />
+          </Link>
           <ReviewNote />
         </section>
       </div>

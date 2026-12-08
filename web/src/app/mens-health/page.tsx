@@ -115,6 +115,7 @@ export default function MensHealthPage() {
       <section className="section">
         <h2>{tr("References")}</h2>
         <ul className="small" style={{ paddingLeft: 18 }}>{data.references.map((r) => <li key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a></li>)}</ul>
+        <p className="small">{tr("Getting questions about soy or testosterone?")} <Link href="/myths#soy">{tr("See calm answers in Myths & FAQ")}</Link></p>
         <p className="small muted">{tr("General information, not medical advice.")}</p>
         <ReviewNote />
       </section>
