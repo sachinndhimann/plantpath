@@ -443,7 +443,7 @@ def test_plan_portions_meet_protein_target(client):
             assert d["planned"]["energy"] <= targets["energy"]["value"] * 1.15, d
     plan = client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).json()
     m = plan["meals"][0]
-    assert m["planPortion"] > 1 and m["servings"] >= m["planPortion"]
+    assert 0.75 <= m["planPortion"] <= 2.5 and m["servings"] >= m["planPortion"]
     today = client.get(f"/today?date={date.today().isoformat()}", headers=h).json()
     assert today["planned"]["protein"] >= targets["protein"]["value"]
     # Quick-logging the planned portion counts the same amount as planned
@@ -827,3 +827,94 @@ def test_free_trial_once_per_signed_in_account(client, monkeypatch):
     assert client.post("/billing/trial").status_code == 400
     monkeypatch.setenv("TRIAL_DAYS", "0")
     assert billing.trial_days() == 0
+
+
+def test_plan_start_date_must_be_reasonable_and_products_with_photos_come_first(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    assert client.post("/plan/generate", json={"start": "2020-01-01"}, headers=h).status_code == 400
+    assert client.post("/plan/generate", json={"start": date.today().isoformat()}, headers=h).status_code == 200
+    items = client.get("/products", headers=h).json()["products"]
+    flags = [bool(p["imageUrl"]) for p in items]
+    assert flags == sorted(flags, reverse=True)  # all with photos, then all without
+def test_day_portion_keeps_protein_near_estimate():
+    from app.planner import day_portion
+
+    t = {"protein": {"value": 90}, "energy": {"value": 2900}}
+    # Protein-dense meals (60 g, 800 kcal/day): energy wants 3.6 servings, but protein caps it near the estimate.
+    dense = [{"perServing": {"protein": 20, "energy": 270}}] * 3
+    f = day_portion(dense, t, 1.0)
+    assert 90 <= f * 60 <= 90 * 1.15 + 15, f
+    # Light meals: protein floor still wins.
+    light = [{"perServing": {"protein": 16, "energy": 500}}] * 3
+    assert day_portion(light, t, 1.0) * 48 >= 90
+    # Very protein-rich meals shrink below one serving, but not below a real meal.
+    rich = [{"perServing": {"protein": 45, "energy": 500}}] * 3
+    assert 0.75 <= day_portion(rich, t, 1.0) < 1
+def test_bananas_are_counted_not_weighed():
+    from app.grocery import pieces_for
+
+    assert pieces_for("banana", 640) == {"count": 6, "label": "bananas"}
+    assert pieces_for("banana", 50) == {"count": 1, "label": "banana"}
+    assert pieces_for("onion", 300) is None
+
+
+def test_protein_powder_counts_and_resizes_plan(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    today = date.today().isoformat()
+    base = client.get(f"/today?date={today}", headers=h).json()
+    assert base["powderProtein"] == 0
+    bad = {"product": "Whey X", "nutrient": "protein", "amount": 400, "unit": "g", "scoops": 1, "schedule": "Daily", "startDate": today}
+    assert client.post("/supplements", json=bad, headers=h).status_code == 400   # label value, not a scoop
+    bad2 = {**bad, "amount": 24, "unit": "mg"}
+    assert client.post("/supplements", json=bad2, headers=h).status_code == 400
+    ok = {**bad, "amount": 24, "scoops": 2}
+    r = client.post("/supplements", json=ok, headers=h)
+    assert r.status_code == 200 and r.json()["scoops"] == 2
+    t = client.get(f"/today?date={today}", headers=h).json()
+    assert t["powderProtein"] == 48 and t["consumed"].get("protein", 0) >= 48
+    plan = client.post("/plan/generate", json={"start": today}, headers=h).json()
+    assert all(d["powderProtein"] == 48 for d in plan["days"])
+    # Stopping it removes it
+    sid = r.json()["id"]
+    client.put(f"/supplements/{sid}", json={**ok, "stopDate": "2000-01-01", "startDate": "1999-01-01"}, headers=h)
+    assert client.get(f"/today?date={today}", headers=h).json()["powderProtein"] == 0
+
+
+def test_mens_health_checklist(client):
+    h = hdr()
+    client.put("/me/profile", json={**PROFILE, "refGroup": "man", "weightKg": 70, "heightCm": 175}, headers=h)
+    today = date.today().isoformat()
+    r = client.get("/mens-health", params={"end": today}, headers=h).json()
+    assert r["isMan"] is True and r["loggedDays"] == 0
+    codes = {i["code"]: i for i in r["checklist"]}
+    assert set(codes) == {"energy", "fat", "protein", "zinc", "b12", "vitd"}
+    assert codes["energy"]["status"] == "no data"
+    assert codes["b12"]["status"] == "may need attention" and codes["b12"]["action"] == "b12"
+    assert codes["vitd"]["status"] == "check with a test"  # never flagged from food logs alone
+    assert any(t["name"] == "Total testosterone" for t in r["bloodTests"])
+    assert {n["code"] for n in r["nutrients"]} >= {"zinc", "fat", "vitd", "b12", "magnesium", "protein", "energy"}
+    client.post("/supplements", json={"product": "My B12", "nutrient": "b12", "amount": 1, "unit": "tablet",
+                                      "schedule": "daily", "startDate": today}, headers=h)
+    client.post("/supplements", json={"product": "My D3", "nutrient": "vitd", "amount": 1, "unit": "tablet",
+                                      "schedule": "weekly", "startDate": today}, headers=h)
+    r2 = {i["code"]: i for i in client.get("/mens-health", params={"end": today}, headers=h).json()["checklist"]}
+    assert r2["b12"]["status"] == "on track" and r2["vitd"]["status"] == "on track"
+
+
+def test_mens_health_reads_logged_days(client):
+    h = hdr()
+    client.put("/me/profile", json={**PROFILE, "refGroup": "man"}, headers=h)
+    start = date.today() - timedelta(days=3)
+    client.post("/plan/generate", json={"start": start.isoformat()}, headers=h)
+    client.post("/plan/accept", headers=h)
+    for i in range(3):
+        d = (start + timedelta(days=i)).isoformat()
+        for m in client.get("/today", params={"date": d}, headers=h).json()["meals"]:
+            client.post(f"/plan/meals/{m['id']}/log", json={"status": "eaten"}, headers=h)
+    r = client.get("/mens-health", params={"end": date.today().isoformat()}, headers=h).json()
+    assert r["loggedDays"] == 3 and r["enoughData"] is True
+    statuses = {i["code"]: i["status"] for i in r["checklist"]}
+    assert statuses["energy"] in {"on track", "getting there", "may need attention"}
+    assert statuses["fat"] in {"on track", "getting there", "may need attention"}

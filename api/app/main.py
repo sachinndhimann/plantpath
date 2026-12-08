@@ -23,6 +23,7 @@ from . import auth, billing, db, labels, privacy, push
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
+from .data import mens_health as MH
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
 from .data.products import CATEGORIES as PRODUCT_CATEGORIES, CHECKED_AT as PRODUCTS_CHECKED_AT, PRODUCTS, PRODUCTS_BY_ID
@@ -599,6 +600,8 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
     if not u.profile:
         raise HTTPException(400, "Complete onboarding first")
     start = parse_date(body.start)
+    if start < date.today() - timedelta(days=14) or start > date.today() + timedelta(days=366):
+        raise HTTPException(400, "Pick a start date between two weeks ago and a year from now.")
     end = (start + timedelta(days=6)).isoformat()
     existing = s.exec(select(db.Meal).where(db.Meal.user_id == u.id, db.Meal.date >= start.isoformat(),
                                             db.Meal.date <= end)).all()
@@ -608,6 +611,11 @@ def plan_generate(body: GenerateIn, u: db.User = Depends(current_user), s: Sessi
             s.delete(m)
     seed = f"{u.id}:{start.isoformat()}:{len(existing)}"
     targets = compute_targets(u.profile, u.target_overrides)
+    powder = powder_grams(list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()), start.isoformat())
+    if powder:
+        # Portions only need to cover the rest of the protein estimate (never less than half of it).
+        pt = targets["protein"]
+        targets = {**targets, "protein": {**pt, "value": max(round(pt["value"] * 0.5), round(pt["value"] - powder))}}
     for m in generate_plan(u.profile, all_recipes(s, u.id), start, seed, targets):
         if (m["date"], m["slot"]) in logged:
             continue
@@ -641,9 +649,11 @@ def get_plan(u: db.User = Depends(current_user), s: Session = Depends(db.get_ses
             cost = m["recipe"]["costPerServing"] * m["servings"]
             d["cost"] += cost
             week_cost += cost
+    sups = list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all())
     for d in days.values():
         d["planned"] = rounded(d["planned"])
         d["cost"] = round(d["cost"])
+        d["powderProtein"] = powder_grams(sups, d["date"])
     p = profile_of(u)
     return {"start": u.plan_start, "acceptedAt": u.plan_accepted_at, "meals": out,
             "days": list(days.values()), "weekCost": round(week_cost),
@@ -858,6 +868,9 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
     consumed: dict = {}
     for lg in logs:
         consumed = add_nutrients(consumed, lg.nutrients)
+    powder = powder_grams(list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()), d)
+    if powder:
+        consumed = add_nutrients(consumed, {"protein": powder})
     planned: dict = {}
     for m in meals:
         if m["recipe"] and m["status"] != "skipped":
@@ -870,7 +883,7 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
         "date": d, "meals": meals,
         "logs": [{"id": lg.id, "slot": lg.slot, "label": lg.label, "portion": lg.portion, "mealId": lg.meal_id,
                   "nutrients": lg.nutrients, "source": lg.source, "plant": lg.plant} for lg in logs],
-        "consumed": rounded(consumed), "planned": rounded(planned), "targets": targets,
+        "consumed": rounded(consumed), "planned": rounded(planned), "targets": targets, "powderProtein": powder,
         "nextMealId": next_meal["id"] if next_meal else None,
         "recap": {"logged": len(logged), "planned": len(meals),
                   "text": f"You logged {len(logged)} of {len(meals)} planned meals." if meals else "No meals planned for this day yet."},
@@ -1109,6 +1122,11 @@ def grocery(u: db.User = Depends(current_user), s: Session = Depends(db.get_sess
     return _grocery(s, u)
 
 
+def _pc(it: dict) -> str | None:
+    p = it.get("pieces")
+    return f"about {p['count']} {p['label']}" if p else None
+
+
 def _fmt(amount: float, unit: str) -> str:
     if unit == "g":
         return f"{amount / 1000:.2g} kg".replace(".0 ", " ") if amount >= 1000 else f"{round(amount)} g"
@@ -1123,7 +1141,7 @@ def grocery_text(u: db.User = Depends(current_user), s: Session = Depends(db.get
         need = [it for it in grp["items"] if it["state"] in ("need", "optional")]
         if need:
             lines.append(grp["category"])
-            lines += [f"- {it['name']}: {_fmt(it['amount'], it['unit'])}" + (" (optional)" if it["state"] == "optional" else "") for it in need]
+            lines += [f"- {it['name']}: {_pc(it) or _fmt(it['amount'], it['unit'])}" + (" (optional)" if it["state"] == "optional" else "") for it in need]
             lines.append("")
     if g["custom"]:
         lines.append("Other")
@@ -1234,6 +1252,8 @@ def products(category: str = "", q: str = "", sort: Literal["featured", "protein
         out.sort(key=lambda p: p["price"])
     elif sort == "protein":
         out.sort(key=lambda p: -(p["proteinPerServing"] or -1))
+    else:
+        out.sort(key=lambda p: not p["imageUrl"])  # featured: listings with a photo first (stable)
     if city:
         if available:
             out = [p for p in out if p["delivery"]["fit"] != "elsewhere"]
@@ -1320,7 +1340,7 @@ def product_save(pid: str, body: SaveIn, u: db.User = Depends(current_user), s: 
 
 class SupplementIn(BaseModel):
     product: str = Field(min_length=1, max_length=80)
-    nutrient: Literal["b12", "vitd", "ala", "iron", "calcium", "zinc", "iodine", "other"]
+    nutrient: Literal["b12", "vitd", "ala", "iron", "calcium", "zinc", "iodine", "protein", "other"]
     amount: float = Field(gt=0, le=100000)
     unit: str = Field(max_length=12)
     schedule: str = Field(max_length=40)
@@ -1329,12 +1349,14 @@ class SupplementIn(BaseModel):
     labelVerified: bool = False
     reminder: bool = False
     clinicianNote: Optional[str] = Field(None, max_length=200)
+    scoops: Optional[float] = Field(None, gt=0, le=6)  # protein powder: scoops per day
 
 
 def sup_out(x: db.Supplement) -> dict:
     return {"id": x.id, "product": x.product, "nutrient": x.nutrient, "amount": x.amount, "unit": x.unit,
             "schedule": x.schedule, "startDate": x.start_date, "stopDate": x.stop_date,
-            "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note}
+            "labelVerified": x.label_verified, "reminder": x.reminder, "clinicianNote": x.clinician_note,
+            "scoops": x.scoops}
 
 
 @router.get("/supplements")
@@ -1342,10 +1364,26 @@ def supplements(u: db.User = Depends(current_user), s: Session = Depends(db.get_
     return [sup_out(x) for x in s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all()]
 
 
+MAX_POWDER_G_PER_SCOOP = 60   # a label value above this is almost certainly a typo
+MAX_POWDER_G_PER_DAY = 150
+
+
+def powder_grams(sups: list, d: str) -> float:
+    """Protein from the person's protein-powder routine on date d (ISO). Protein only: no energy is added."""
+    return round(sum((x.amount or 0) * (x.scoops or 1) for x in sups
+                     if x.nutrient == "protein" and x.start_date <= d and (not x.stop_date or d <= x.stop_date)), 1)
+
+
 def _apply_sup(x: db.Supplement, b: SupplementIn) -> None:
     parse_date(b.startDate)
     if b.stopDate:
         parse_date(b.stopDate)
+    if b.nutrient == "protein":
+        if b.unit != "g" or b.amount > MAX_POWDER_G_PER_SCOOP:
+            raise HTTPException(400, f"Enter grams of protein per scoop from the label (up to {MAX_POWDER_G_PER_SCOOP} g).")
+        if b.amount * (b.scoops or 1) > MAX_POWDER_G_PER_DAY:
+            raise HTTPException(400, "That adds up to more than 150 g of protein a day from powder. Please check the label and scoops.")
+    x.scoops = b.scoops if b.nutrient == "protein" else None
     x.product, x.nutrient, x.amount, x.unit, x.schedule = b.product, b.nutrient, b.amount, b.unit, b.schedule
     x.start_date, x.stop_date, x.label_verified, x.reminder, x.clinician_note = (
         b.startDate, b.stopDate, b.labelVerified, b.reminder, b.clinicianNote)
@@ -1400,6 +1438,7 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
     series = []
     total: dict = {}
     logged_days = 0
+    sups = list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all())
     for i in range(days):
         dd = (start_d + timedelta(days=i)).isoformat()
         n: dict = {}
@@ -1407,6 +1446,9 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
         for lg in day_logs:
             n = add_nutrients(n, lg.nutrients)
         if day_logs:
+            pw = powder_grams(sups, dd)  # routine protein powder counts on days you logged
+            if pw:
+                n = add_nutrients(n, {"protein": pw})
             logged_days += 1
             total = add_nutrients(total, n)
         series.append({"date": dd, "energy": round(n.get("energy", 0)), "protein": round(n.get("protein", 0), 1),
@@ -1493,6 +1535,82 @@ def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depend
     return {"end": end, "headline": headline, "wins": wins[:5], "watch": watch[:3], "suggestion": tip,
             "loggedDays": logged, "days": days, "enoughData": enough,
             "note": "Averages use only the days you logged, so a day you forgot to log doesn't count against you. Estimates are educational, not medical advice."}
+
+
+# ---------------------------------------------------------------- men's health
+
+def _active_sup(s: Session, u: db.User, nutrient: str) -> bool:
+    return s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id, db.Supplement.nutrient == nutrient,
+                                              db.Supplement.stop_date == None)).first() is not None  # noqa: E711
+
+
+@router.get("/mens-health")
+def mens_health(end: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """Education on the nutrients linked to men's hormone health on a plant-based diet, plus a
+    7-day checklist from the person's own logs. Rule-based and educational: never a diagnosis.
+    Free for everyone (it uses the 7-day window)."""
+    p = progress(end=end, days=7, u=u, s=s)
+    logged = p["loggedDays"]
+    enough = logged >= MIN_DAYS_FOR_STATUS
+    cov = {c["code"]: c for c in p["coverage"]}
+    targets = compute_targets(u.profile, u.target_overrides)
+
+    end_d = parse_date(end)
+    start = (end_d - timedelta(days=6)).isoformat()
+    logs = s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.date >= start,
+                                       db.Log.date <= end_d.isoformat())).all()
+    tot: dict = {}
+    for lg in logs:
+        tot = add_nutrients(tot, lg.nutrients)
+    avg_energy = tot.get("energy", 0) / logged if logged else 0
+    avg_fat = tot.get("fat", 0) / logged if logged else 0
+
+    def early(status):
+        return status if enough else ("no data" if not logged else "too early to tell")
+
+    e_target = targets["energy"]["value"]
+    e_ratio = avg_energy / e_target if e_target else 0
+    fat_share = (avg_fat * 9 / avg_energy) if avg_energy else 0
+    has_b12, has_d = _has_b12_source(s, u), _active_sup(s, u, "vitd")
+    items = [
+        {"code": "energy", "label": "Eating enough overall",
+         "detail": f"About {round(avg_energy)} of ~{e_target} kcal a day on days you logged",
+         "status": early("on track" if e_ratio >= 0.9 else "getting there" if e_ratio >= 0.75 else "may need attention")},
+        {"code": "fat", "label": "Enough healthy fat",
+         "detail": f"About {round(fat_share * 100)}% of your energy from fat (a quarter to a third is typical)",
+         "status": early("on track" if fat_share >= MH.FAT_SHARE_OK else "getting there"
+                         if fat_share >= MH.FAT_SHARE_LOW else "may need attention")},
+    ]
+    for code, label in [("protein", "Protein"), ("zinc", "Zinc")]:
+        c = cov[code]
+        items.append({"code": code, "label": label, "detail": f"About {round(c['avg']) if c['avg'] >= 20 else round(c['avg'], 1)} of ~{c['target']} {c['unit']} a day",
+                      "status": c["status"]})
+    b12 = cov["b12"]
+    items.append({"code": "b12", "label": "A reliable B12 source",
+                  "detail": "B12 source set up" if has_b12 else "Fortified foods or a supplement you take",
+                  "status": "on track" if has_b12 or (enough and b12["status"] == "on track") else "may need attention",
+                  "action": None if has_b12 else "b12"})
+    # Food rarely covers vitamin D and sunlight isn't tracked, so we never flag it from logs alone.
+    items.append({"code": "vitd", "label": "Vitamin D",
+                  "detail": "Supplement logged" if has_d else "Sunlight isn't tracked; a blood test tells you more",
+                  "status": "on track" if has_d else "check with a test"})
+    watch = [i for i in items if i["status"] == "may need attention"]
+    if not logged:
+        headline = "Log a few days of meals and your checklist will fill in."
+    elif not enough:
+        headline = f"You logged on {logged} of 7 days, so it's still early to read patterns."
+    elif watch:
+        headline = f"Mostly a good base, with {len(watch)} {'thing' if len(watch) == 1 else 'things'} worth a look."
+    else:
+        headline = "Your logged week covers the basics for hormone health."
+    return {
+        "end": end, "loggedDays": logged, "enoughData": enough, "isMan": (u.profile or {}).get("refGroup") == "man",
+        "headline": headline, "checklist": items,
+        "summary": MH.SUMMARY, "nutrients": MH.NUTRIENTS, "lifestyle": MH.LIFESTYLE,
+        "symptoms": MH.SYMPTOMS, "bloodTests": MH.BLOOD_TESTS, "bloodTestNote": MH.BLOOD_TEST_NOTE,
+        "references": MH.REFERENCES, "targetSource": targets["energy"]["source"],
+        "note": "Averages use only the days you logged. Estimates are educational, not medical advice, and can't tell you your testosterone level.",
+    }
 
 
 class WeightIn(BaseModel):

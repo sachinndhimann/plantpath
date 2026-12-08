@@ -72,7 +72,7 @@ export default function ProgressPage() {
         </div>
       )}
 
-      <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", marginBottom: 18 }}>
+      <div className="cards odd-wide" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", marginBottom: 18 }}>
         <div className="card flat"><span className="small muted">Consistency</span><b style={{ display: "block", fontSize: 22 }} className="num">{data.consistency.logged} of {data.consistency.planned}</b><span className="tiny muted">planned meals logged</span></div>
         <div className="card flat"><span className="small muted">Days with a log</span><b style={{ display: "block", fontSize: 22 }} className="num">{data.loggedDays} of {data.days}</b><span className="tiny muted">any amount counts</span></div>
         <div className="card flat"><span className="small muted">Plant-based meals eaten</span><b style={{ display: "block", fontSize: 22 }} className="num">{data.plantMeals}</b><span className="tiny muted">at your own pace</span></div>
