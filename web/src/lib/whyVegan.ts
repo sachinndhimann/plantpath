@@ -91,10 +91,10 @@ export type GroundFact = { icon: string; n: number; decimals?: number; prefix?: 
 
 /** What is happening on the ground. Every figure says what it covers and when. */
 export const GROUND: GroundFact[] = [
-  { scope: "india", icon: "bottle", n: 239.3, decimals: 1, suffix: " million t", label: "of milk produced in India in 2023–24, the most of any country.", source: "bahs2024" },
+  { scope: "india", icon: "bottle", n: 239.3, decimals: 1, suffix: " million", label: "tonnes of milk produced in India in 2023–24, the most of any country.", source: "bahs2024" },
   { scope: "india", icon: "products", n: 142.8, decimals: 1, suffix: " billion", label: "eggs, plus 10.25 million tonnes of meat, produced in India the same year.", source: "bahs2024" },
   { scope: "india", icon: "cow", n: 50, suffix: " lakh", label: "stray cattle counted on India’s streets in the 2019 Livestock Census.", source: "stray2022" },
-  { scope: "india", icon: "globe", n: 11.8, decimals: 1, suffix: " lakh t", label: "of buffalo meat exported from India in 2022–23. Most of India’s buffaloes are raised for milk.", source: "apeda" },
+  { scope: "india", icon: "globe", n: 11.8, decimals: 1, suffix: " lakh", label: "tonnes of buffalo meat exported from India in 2022–23. Most of India’s buffaloes are raised for milk.", source: "apeda" },
   { scope: "world", icon: "cow", n: 83, suffix: " billion", label: "land animals slaughtered for meat in 2022, most of them chickens.", source: "owid2024" },
   { scope: "world", icon: "cloud", n: 30, prefix: "~", suffix: "%", label: "of global greenhouse gas emissions come from the food system.", source: "eat2025" },
   { scope: "world", icon: "leaf", n: 83, suffix: "%", label: "of farmland feeds animals for food, which give 18% of the world’s calories and 37% of its protein.", source: "poore2018" },
