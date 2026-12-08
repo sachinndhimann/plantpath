@@ -1,5 +1,6 @@
+"use client";
 import Image from "next/image";
-import { recipePhoto } from "@/lib/recipePhotos";
+import { photoLoader, recipePhoto } from "@/lib/recipePhotos";
 import type { DishArt as Art } from "@/lib/types";
 
 /**
@@ -13,7 +14,7 @@ export default function DishArt({ id, art, hue, title, className, sizes = "(max-
   if (photo) {
     return (
       <span className={`art photo ${className ?? ""}`}>
-        <Image src={photo.src} alt={title} fill sizes={sizes} priority={priority} style={{ objectFit: "cover" }} />
+        <Image src={photo.src} loader={photoLoader(photo)} alt={title} fill sizes={sizes} priority={priority} style={{ objectFit: "cover" }} />
       </span>
     );
   }

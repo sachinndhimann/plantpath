@@ -6,7 +6,7 @@ import credits from "./recipePhotoCredits.json";
  * photos dropped into `web/scripts/photo-src/`). Recipes without an entry keep the illustration.
  */
 export type RecipePhoto = {
-  src: string; width: number; height: number;
+  src: string; srcSmall?: string; width: number; height: number;
   title?: string; author: string; license: string; licenseUrl?: string; sourceUrl?: string;
   modified?: string; own?: boolean;
 };
@@ -19,4 +19,12 @@ export function recipePhoto(id?: string | null): RecipePhoto | undefined {
 
 export function allRecipePhotos(): [string, RecipePhoto][] {
   return Object.entries(PHOTOS);
+}
+
+/**
+ * next/image loader for recipe photos. Vercel Services doesn't route /_next/image, so images
+ * can't be resized on request: use the 480 px file for small slots and the 1200 px one otherwise.
+ */
+export function photoLoader(photo: RecipePhoto) {
+  return ({ width }: { src: string; width: number }) => (photo.srcSmall && width <= 480 ? photo.srcSmall : photo.src) + `?w=${width}`;
 }
