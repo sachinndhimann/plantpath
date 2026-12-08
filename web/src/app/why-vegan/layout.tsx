@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { Lora } from "next/font/google";
 
-// Editorial serif for this page's headings only.
-const lora = Lora({ weight: ["500", "600", "700"], style: ["normal", "italic"], subsets: ["latin"], variable: "--font-serif" });
+// The serif (Lora) now loads in the root layout, so the whole app shares this page's look.
 
 export const metadata: Metadata = {
   title: "Why plant-based?",
@@ -10,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function WhyVeganLayout({ children }: { children: React.ReactNode }) {
-  return <div className={lora.variable}>{children}</div>;
+  return <>{children}</>;
 }

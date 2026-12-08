@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   const { data: n, error, loading, reload } = useApi<PrivacyNotice>("/privacy");
   return (
     <div className="onb" style={{ paddingBottom: 48 }}>
-      <div className="row" style={{ gap: 10, marginBottom: 12 }}><img src="/icon.svg" alt="" width={28} height={28} /><b>PlantPath</b></div>
+      <div className="row" style={{ gap: 10, marginBottom: 12 }}><img src="/icon.svg" alt="" width={28} height={28} /><b className="brand-word">PlantPath</b></div>
       {error && !n && <ErrorState error={error} onRetry={reload} />}
       {loading && !n && <LoadingBlock rows={4} />}
       {n && (

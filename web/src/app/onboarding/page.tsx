@@ -88,9 +88,9 @@ export default function Onboarding() {
 
   return (
     <div className="onb">
-      <div className="row" style={{ gap: 10 }}><img src="/icon.svg" alt="" width={32} height={32} /><b>PlantPath</b></div>
+      <div className="row" style={{ gap: 10 }}><img src="/icon.svg" alt="" width={32} height={32} /><b className="brand-word">PlantPath</b></div>
       <div className="steps-ind" aria-hidden>{STEPS.map((s, i) => <span key={s} className={i <= step ? "on" : ""} />)}</div>
-      <p className="small muted">{tr("Step {a} of {b}", { a: String(step + 1), b: String(STEPS.length) })}</p>
+      <p className="eyebrow">{tr("Step {a} of {b}", { a: String(step + 1), b: String(STEPS.length) })}</p>
 
       {step === 0 && (
         <section className="stack">

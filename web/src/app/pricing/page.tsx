@@ -65,7 +65,7 @@ export default function PricingPage() {
         name: "PlantPath",
         description: `PlantPath Pro, ${interval}`,
         prefill: sub.prefill,
-        theme: { color: "#52765B" },
+        theme: { color: "#2F5233" },
         handler: async (res: CheckoutResult) => {
           try {
             await api("/billing/verify", { method: "POST", body: res });
