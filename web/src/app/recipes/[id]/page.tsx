@@ -3,11 +3,13 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import DishArt from "@/components/DishArt";
+import PhotoCredit from "@/components/PhotoCredit";
 import ReportSheet from "@/components/ReportSheet";
 import Icon from "@/components/Icon";
 import { BackLink, Callout, ErrorState, LoadingBlock, ReviewNote, ServingStepper, Sheet, SourceBadge, useToast } from "@/components/ui";
 import { api, isProRequired, useApi } from "@/lib/api";
 import { SLOT_LABEL, addDays, dayLabel, fmtNum, localISO, qty, rupees } from "@/lib/format";
+import { recipePhoto } from "@/lib/recipePhotos";
 import type { Ingredient, RecipeDetail } from "@/lib/types";
 
 const NUTRIENT_ROWS = [
@@ -77,17 +79,21 @@ function RecipeInner() {
   }
 
   const n = r.perServing as Record<string, number>;
+  const photo = recipePhoto(r.id);
   return (
     <div>
       <BackLink href="/recipes">Recipes</BackLink>
       <div className="grid-2">
         <div className="stack">
-          <div className="hero"><DishArt art={r.art} hue={r.hue} title={r.title} /></div>
+          <div className="stack-sm" style={{ gap: 4 }}>
+            <div className="hero"><DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} sizes="(max-width: 900px) 100vw, 560px" priority /></div>
+            {photo && <PhotoCredit photo={photo} />}
+          </div>
           <div className="stack-sm">
             <span className="small muted">{r.cuisine} · {r.slots.map((s) => SLOT_LABEL[s]).join(", ")}</span>
             <h1>{r.title}</h1>
             <div className="row" style={{ gap: 6 }}>{r.tags.map((t) => <span key={t} className="badge green">{t}</span>)}<span className="badge outline">Vegan</span></div>
-            <p className="small muted">Source: {r.source}. Illustration shown until recipe photography is added.</p>
+            <p className="small muted">Source: {r.source}.{photo ? " Photo shows a typical home-style version of this dish; yours may look a little different." : " Illustration shown until a photo of this dish is added."}</p>
           </div>
           <div className="row">
             <span className="row small" style={{ gap: 6 }}><Icon name="clock" size={18} /> Prep {r.prepMin} min · Cook {r.cookMin} min · <b>{r.prepMin + r.cookMin} min</b></span>

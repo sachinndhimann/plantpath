@@ -1,0 +1,167 @@
+{
+  "veg-poha": {
+    "src": "/recipes/veg-poha.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Poha, a snack made of flattened rice.jpg",
+    "author": "rovingI",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Poha,_a_snack_made_of_flattened_rice.jpg",
+    "modified": "Cropped and resized"
+  },
+  "besan-tofu-chilla": {
+    "src": "/recipes/besan-tofu-chilla.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Chilla besan.JPG",
+    "author": "Kamalsahansi",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chilla_besan.JPG",
+    "modified": "Cropped and resized"
+  },
+  "masala-oats": {
+    "src": "/recipes/masala-oats.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Masala Oats by Dr. Raju Kasambe DSCN7840 (8).jpg",
+    "author": "Dr. Raju Kasambe",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Masala_Oats_by_Dr._Raju_Kasambe_DSCN7840_(8).jpg",
+    "modified": "Cropped and resized"
+  },
+  "moong-chilla": {
+    "src": "/recipes/moong-chilla.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Pesarattu with ginger chutney.jpg",
+    "author": "Ashok Kumar P S",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pesarattu_with_ginger_chutney.jpg",
+    "modified": "Cropped and resized"
+  },
+  "dal-tadka-rice": {
+    "src": "/recipes/dal-tadka-rice.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Dal Tadka-Delhi.jpg",
+    "author": "AugustineKajur",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dal_Tadka-Delhi.jpg",
+    "modified": "Cropped and resized"
+  },
+  "rajma-chawal": {
+    "src": "/recipes/rajma-chawal.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Rajma, kidney beans, served with chawal, rice.jpg",
+    "author": "rovingI",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rajma,_kidney_beans,_served_with_chawal,_rice.jpg",
+    "modified": "Cropped and resized"
+  },
+  "chana-masala-roti": {
+    "src": "/recipes/chana-masala-roti.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Chana masala (5727362126).jpg",
+    "author": "Johan Bichel Lindegaard from Copenhagen, Denmark",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chana_masala_(5727362126).jpg",
+    "modified": "Cropped and resized"
+  },
+  "soya-pulao": {
+    "src": "/recipes/soya-pulao.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Pulav with vegetables and soya chunks.jpg",
+    "author": "Neha Sonal",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pulav_with_vegetables_and_soya_chunks.jpg",
+    "modified": "Cropped and resized"
+  },
+  "aloo-gobi-dal": {
+    "src": "/recipes/aloo-gobi-dal.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Aloo gobi.jpg",
+    "author": "Paul Goyette (Flickr: pgoyette)",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Aloo_gobi.jpg",
+    "modified": "Cropped and resized"
+  },
+  "masoor-khichdi": {
+    "src": "/recipes/masoor-khichdi.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Masala Khichadi.jpg",
+    "author": "Dkgohil",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Masala_Khichadi.jpg",
+    "modified": "Cropped and resized"
+  },
+  "tofu-bhurji-bajra": {
+    "src": "/recipes/tofu-bhurji-bajra.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Tofu Scramble in New Orleans.jpg",
+    "author": "Bart Everson",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tofu_Scramble_in_New_Orleans.jpg",
+    "modified": "Cropped and resized"
+  },
+  "veg-stew-rice": {
+    "src": "/recipes/veg-stew-rice.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Ishtu Potato Stew (15728955899).jpg",
+    "author": "Yummy O Yummy",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ishtu_Potato_Stew_(15728955899).jpg",
+    "modified": "Cropped and resized"
+  },
+  "chana-chaat": {
+    "src": "/recipes/chana-chaat.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Punjabi Chana Chaat.JPG",
+    "author": "Miansari66",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Punjabi_Chana_Chaat.JPG",
+    "modified": "Cropped and resized"
+  },
+  "til-ladoo": {
+    "src": "/recipes/til-ladoo.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Til Ke Laddu, a traditional dessert snack food for winter solar festival of Makar Sankranti.jpg",
+    "author": "Soniya Goyal from Jaipur, India",
+    "license": "CC BY-SA 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Til_Ke_Laddu,_a_traditional_dessert_snack_food_for_winter_solar_festival_of_Makar_Sankranti.jpg",
+    "modified": "Cropped and resized"
+  },
+  "yogurt-chia-bowl": {
+    "src": "/recipes/yogurt-chia-bowl.webp",
+    "width": 1200,
+    "height": 900,
+    "title": "Lima Region chia pudding (Unsplash).jpg",
+    "author": "Sebastián LP elmundoderabbitlp",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lima_Region_chia_pudding_(Unsplash).jpg",
+    "modified": "Cropped and resized"
+  }
+}

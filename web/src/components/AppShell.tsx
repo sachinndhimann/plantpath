@@ -71,7 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const names: [string, string][] = [["/plan", "My Plan"], ["/recipes", "Recipes"], ["/products", "Food & Products"], ["/progress", "Progress"],
       ["/grocery", "Grocery & pantry"], ["/cook", "What to cook now"], ["/make", "Make it yourself"], ["/profile", "Profile & data"],
-      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/mens-health", "Men's health"], ["/myths", "Myths & FAQ"], ["/why-vegan", "Why plant-based?"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
+      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/mens-health", "Men's health"], ["/myths", "Myths & FAQ"], ["/why-vegan", "Why plant-based?"], ["/credits", "Photo credits"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
     const hit = names.find(([p]) => path.startsWith(p));
     document.title = hit ? `${hit[1]} · PlantPath` : "PlantPath";
   }, [path]);

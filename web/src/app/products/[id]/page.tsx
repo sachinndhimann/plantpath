@@ -72,7 +72,7 @@ export default function ProductPage() {
             <section className="stack-sm">
               <h2>Recipes using this</h2>
               <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
-                {p.recipes.map((r) => <Link key={r.id} href={`/recipes/${r.id}`} className="rcard"><DishArt art={r.art} hue={r.hue} title={r.title} /><div className="body"><h3 style={{ fontSize: 14 }}>{r.title}</h3></div></Link>)}
+                {p.recipes.map((r) => <Link key={r.id} href={`/recipes/${r.id}`} className="rcard"><DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} /><div className="body"><h3 style={{ fontSize: 14 }}>{r.title}</h3></div></Link>)}
               </div>
             </section>
           )}

@@ -57,6 +57,15 @@ CI runs both on every pull request.
 - Targets are configurable and always cite where they come from (ICMR-NIN 2020 by default).
 - Sensitive inputs (weight, height) are optional, and users can export or delete everything.
 
+## Recipe photos
+
+Recipe cards show real photos listed in `web/recipe-photos.json`, keyed by recipe id.
+
+- **From Wikimedia Commons:** add `"<recipe-id>": { "commons": "Exact file name.jpg" }`. Only CC0, public domain, CC BY and CC BY-SA files are accepted.
+- **Your own photo:** put the file in `web/scripts/photo-src/` and add `"<recipe-id>": { "local": "file.jpg", "credit": "Your name" }`.
+
+Push the change to any branch except `main`. The **Recipe photos** GitHub Action then downloads each photo, checks its licence, crops it to a 4:3 WebP in `web/public/recipes/` and writes the credits to `web/src/lib/recipePhotoCredits.json`. To run it locally instead: `cd web && npm i --no-save sharp && node scripts/recipe-photos.mjs`. Credits show under each recipe photo and on `/credits`. Recipes without a photo keep their illustration.
+
 ## Sign-in
 
 - **Google sign-in** (Google Identity Services). The browser gets a Google ID token and posts it to

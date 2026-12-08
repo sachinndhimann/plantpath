@@ -50,7 +50,7 @@ export default function CookNowPage() {
         <section className="card stack-sm" aria-label={tr("From your plan")}>
           <span className="badge mustard">{tr("On your plan for {slot}", { slot: tr(data.slotLabel) })}</span>
           <div className="row" style={{ gap: 14, flexWrap: "nowrap" }}>
-            <div style={{ width: 84, flex: "none" }}><DishArt art={plan.art} hue={plan.hue} title={plan.title} /></div>
+            <div style={{ width: 84, flex: "none" }}><DishArt id={plan.id} art={plan.art} hue={plan.hue} title={plan.title} sizes="84px" /></div>
             <div className="stack-sm">
               <h2 style={{ margin: 0 }}><Link href={`/recipes/${plan.id}`}>{plan.title}</Link></h2>
               <p className="small muted" style={{ margin: 0 }}>{plan.minutes} {tr("min")} · {fmtNum(plan.perServing.protein ?? 0)} {tr("g protein per serving")} · {rupees(plan.costPerServing)} {tr("a serving")}</p>
@@ -87,7 +87,7 @@ export default function CookNowPage() {
         ) : (
           <div className="stack-sm">{data.suggestions.map((s) => (
             <Link key={s.recipe.id} href={`/recipes/${s.recipe.id}`} className="card row" style={{ gap: 14, flexWrap: "nowrap", alignItems: "center", textDecoration: "none", color: "inherit" }}>
-              <div style={{ width: 84, flex: "none" }}><DishArt art={s.recipe.art} hue={s.recipe.hue} title={s.recipe.title} /></div>
+              <div style={{ width: 84, flex: "none" }}><DishArt id={s.recipe.id} art={s.recipe.art} hue={s.recipe.hue} title={s.recipe.title} sizes="84px" /></div>
               <div className="stack-sm" style={{ flex: 1, minWidth: 0 }}>
                 <h3 style={{ margin: 0 }}>{s.recipe.title}</h3>
                 <p className="tiny muted" style={{ margin: 0 }}>{s.recipe.minutes} {tr("min")} · {s.recipe.difficulty}{s.slotMatch ? "" : ` · ${tr("usually not {slot}", { slot: tr(data.slotLabel) })}`}</p>

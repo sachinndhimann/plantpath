@@ -65,7 +65,7 @@ function Recipes({ initialQ }: { initialQ: string }) {
         <div className="cards" aria-busy={loading}>
           {data.map((r) => (
             <Link key={r.id} href={`/recipes/${r.id}`} className="rcard">
-              <DishArt art={r.art} hue={r.hue} title={r.title} />
+              <DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} />
               <div className="body">
                 <div className="row between" style={{ flexWrap: "nowrap" }}>
                   <span className="tiny muted">{r.cuisine}{r.userCreated ? " · yours" : ""}</span>
@@ -83,6 +83,7 @@ function Recipes({ initialQ }: { initialQ: string }) {
           ))}
         </div>
       )}
+      <p className="tiny muted" style={{ marginTop: 18 }}>Recipe photos are openly licensed from Wikimedia Commons. <Link href="/credits">Photo credits</Link></p>
     </div>
   );
 }
