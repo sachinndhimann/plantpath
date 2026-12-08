@@ -41,7 +41,7 @@ function Ring({ pct }: { pct: number }) {
       <svg width="128" height="128" viewBox="0 0 128 128" aria-hidden>
         <defs>
           <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#6aa56f" /><stop offset="1" stopColor="#3e5c46" />
+            <stop offset="0" stopColor="#6aa56f" /><stop offset="1" stopColor="#2f5233" />
           </linearGradient>
         </defs>
         <circle className="track" cx="64" cy="64" r={r} fill="none" strokeWidth="12" />
@@ -86,7 +86,7 @@ export default function Home() {
     <div className="fade-in">
       <div className="dash-head">
         <div>
-          <p className="muted small">{dayLabel(today, { weekday: "long", day: "numeric", month: "long" }, LOCALE[lang])}</p>
+          <p className="eyebrow">{dayLabel(today, { weekday: "long", day: "numeric", month: "long" }, LOCALE[lang])}</p>
           <h1>{tr(greeting())}{name ? `, ${name}` : ""}</h1>
           {planDay && planDay >= 1 && planDay <= 7 && <p className="sub">{tr("Day {n} of your 7-day plant-based plan", { n: planDay })}</p>}
         </div>

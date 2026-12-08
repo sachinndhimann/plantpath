@@ -15,7 +15,7 @@ export default function SignIn() {
   }
   return (
     <div className="onb" style={{ paddingBottom: 40 }}>
-      <div className="row" style={{ gap: 10 }}><img src="/icon.svg" alt="" width={32} height={32} /><b>PlantPath</b></div>
+      <div className="row" style={{ gap: 10 }}><img src="/icon.svg" alt="" width={32} height={32} /><b className="brand-word">PlantPath</b></div>
       <div className="hero" style={{ margin: "24px 0", maxHeight: 240 }}><DishArt id="dal-tadka-rice" art="dal" hue="#E5B53B" title="Dal tadka with jeera rice" sizes="(max-width: 700px) 100vw, 480px" priority /></div>
       <div className="stack">
         <h1>Plant-based eating, made practical</h1>
