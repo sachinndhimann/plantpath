@@ -20,6 +20,8 @@ const MORE = [
   { href: "/cook", label: "What to cook now", icon: "pot" },
   { href: "/make", label: "Make it yourself", icon: "pot" },
   { href: "/nutrients", label: "Nutrient guide", icon: "shield" },
+  { href: "/mens-health", label: "Men's health", icon: "heart" },
+  { href: "/myths", label: "Myths & FAQ", icon: "chat" },
   { href: "/profile", label: "Profile & data", icon: "user" },
   { href: "/pricing", label: "PlantPath Pro", icon: "sprout" },
 ];
@@ -68,7 +70,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const names: [string, string][] = [["/plan", "My Plan"], ["/recipes", "Recipes"], ["/products", "Food & Products"], ["/progress", "Progress"],
       ["/grocery", "Grocery & pantry"], ["/cook", "What to cook now"], ["/make", "Make it yourself"], ["/profile", "Profile & data"],
-      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
+      ["/pricing", "PlantPath Pro"], ["/privacy", "Privacy notice"], ["/nutrients", "Nutrient guide"], ["/mens-health", "Men's health"], ["/myths", "Myths & FAQ"], ["/onboarding", "Set up"], ["/signin", "Sign in"]];
     const hit = names.find(([p]) => path.startsWith(p));
     document.title = hit ? `${hit[1]} · PlantPath` : "PlantPath";
   }, [path]);

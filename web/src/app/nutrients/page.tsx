@@ -19,6 +19,16 @@ export default function NutrientsPage() {
           Symptoms such as unusual tiredness, breathlessness, numbness or tingling, or a sore tongue deserve a proper check-up. Please see a doctor rather than adjusting your diet or supplements on your own. In an emergency, call 112.
         </Callout>
       </div>
+      <Link href="/mens-health" className="card warm row" style={{ textDecoration: "none", flexWrap: "nowrap", marginBottom: 18, padding: 14 }}>
+        <Icon name="heart" size={22} />
+        <span style={{ minWidth: 0, flex: 1 }}><b>Men&apos;s health</b><br /><span className="small muted">Zinc, healthy fats, vitamin D, B12 and protein for healthy testosterone on a plant-based diet.</span></span>
+        <Icon name="chev" size={18} />
+      </Link>
+      <Link href="/myths" className="card row" style={{ textDecoration: "none", flexWrap: "nowrap", marginTop: -8, marginBottom: 18, padding: 14 }}>
+        <Icon name="chat" size={22} />
+        <span style={{ minWidth: 0, flex: 1 }}><b>Myths &amp; FAQ</b><br /><span className="small muted">Calm answers when people ask about protein, B12, milk, soy and more.</span></span>
+        <Icon name="chev" size={18} />
+      </Link>
       <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
         {data.education.map((e) => (
           <Link key={e.code} href={`/nutrients/${e.code}`} className="card stack-sm" style={{ textDecoration: "none" }}>
