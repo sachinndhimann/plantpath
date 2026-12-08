@@ -11,7 +11,6 @@ on:
       - web/recipe-photos.json
       - web/scripts/recipe-photos.mjs
       - web/scripts/photo-src/**
-      - photo-review/candidates.json
   workflow_dispatch:
 
 permissions:
@@ -28,10 +27,6 @@ jobs:
       - name: Install sharp
         working-directory: web
         run: npm install --no-save --no-audit --no-fund sharp@0.34
-      - name: Review contact sheets
-        if: hashFiles('photo-review/candidates.json') != ''
-        working-directory: web
-        run: node scripts/recipe-photos.mjs --review ../photo-review/candidates.json
       - name: Build recipe photos
         working-directory: web
         run: node scripts/recipe-photos.mjs
@@ -39,7 +34,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A web/public/recipes web/src/lib/recipePhotoCredits.json photo-review || true
+          git add -A web/public/recipes web/src/lib/recipePhotoCredits.json
           git diff --cached --quiet && { echo "No changes"; exit 0; }
           git commit -m "Update recipe photos from Wikimedia Commons"
           git push
