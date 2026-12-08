@@ -180,7 +180,56 @@ class Weight(SQLModel, table=True):
     kg: float
 
 
-USER_TABLES = [Meal, Log, Pantry, CustomItem, Supplement, RecipeState, UserRecipe, ProductSave, Report, Weight, PushSub]
+class CommunityPost(SQLModel, table=True):
+    """A dish someone cooked and shared, with photos or one short video (see community.py)."""
+    id: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    created_at: str = Field(default_factory=now_iso, index=True)
+    updated_at: Optional[str] = None
+    status: str = Field(default="live", index=True)  # live | hidden (reports / admin, reversible) | removed
+    hidden_reason: Optional[str] = None
+    author_name: str = ""
+    dish: str
+    body: str = ""
+    cuisine: Optional[str] = Field(default=None, index=True)
+    meal: Optional[str] = Field(default=None, index=True)
+    tags: list = Field(default_factory=list, sa_column=Column(JSON))
+    ingredients: list = Field(default_factory=list, sa_column=Column(JSON))
+    minutes: Optional[int] = None
+    recipe_id: Optional[str] = Field(default=None, index=True)
+    language: str = "en"
+    media_kind: str = "photos"  # photos | video
+    media: list = Field(default_factory=list, sa_column=Column(JSON))
+    bytes: int = 0
+    # Lower-cased dish, text, ingredients, cuisine and tags: LIKE search now, full-text index later.
+    search_text: str = ""
+    comment_count: int = 0
+    report_count: int = 0
+
+
+class CommunityComment(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    post_id: str = Field(index=True)
+    user_id: str = Field(index=True)
+    author_name: str = ""
+    text: str
+    created_at: str = Field(default_factory=now_iso)
+    status: str = "live"  # live | hidden | removed
+    report_count: int = 0
+
+
+class CommunityUpload(SQLModel, table=True):
+    """A presigned upload handed to a user; a post may only use keys its author was given."""
+    key: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    kind: str  # photo | video | thumb
+    content_type: str
+    created_at: int
+    used: bool = False
+
+
+USER_TABLES = [Meal, Log, Pantry, CustomItem, Supplement, RecipeState, UserRecipe, ProductSave, Report, Weight, PushSub,
+               CommunityPost, CommunityComment, CommunityUpload]
 
 
 def init_db() -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 
-VERSION = "2026-12-08"
+VERSION = "2026-12-09"
 
 
 def contact() -> str | None:
@@ -27,6 +27,7 @@ def notice() -> dict:
             {"what": "Account details", "detail": "If you sign in with Google: your email, name and picture. Guests are identified by a random id stored on your device."},
             {"what": "City (optional)", "detail": "The city you pick. If you use current location, your device works out the nearest city and only the city name is sent. Coordinates never leave your device."},
             {"what": "Reminders (optional)", "detail": "If you turn reminders on, we store your device's push address (given by your browser) and your reminder time. Notifications are delivered through your browser's push service, such as Google, Apple or Mozilla."},
+            {"what": "Community posts (optional)", "detail": "If you share a dish: your photos or video, what you write, and your comments. They're public to other PlantPath users with your first name and last initial. We remove photo location and camera data (EXIF) and blank the location fields in videos before anyone sees them. Reports you make are seen only by moderators."},
             {"what": "Payments (Pro only)", "detail": "Razorpay handles your payment. We store your plan status and subscription id, never your card or UPI details."},
         ],
         "why": [
@@ -43,8 +44,9 @@ def notice() -> dict:
             {"name": "Neon (Postgres)", "role": "Stores your data"},
             {"name": "Google", "role": "Sign-in, only if you choose it"},
             {"name": "Razorpay", "role": "Payments, only if you subscribe to Pro"},
+            {"name": "Amazon Web Services (S3, Mumbai)", "role": "Stores Community photos and videos, only if you post"},
         ],
-        "keep": "We keep your data until you delete it. Deleting your data removes your profile, plan, logs, pantry, recipes, supplements, saved items and weights, and your account.",
+        "keep": "We keep your data until you delete it. Deleting your data removes your profile, plan, logs, pantry, recipes, supplements, saved items, weights, Community posts, photos, videos and comments, and your account.",
         "rights": [
             "See your data: Profile → Export my data.",
             "Correct it: edit your profile and logs any time.",

@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, billing, db, labels, privacy, push
+from . import auth, billing, community, community_api, db, labels, privacy, push
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
@@ -157,6 +157,8 @@ def health(billing_check: bool = Query(False, alias="billing")):
         out["billing"] = billing.diagnostics(live=True)
     out["labels"] = {"jobConfigured": bool(labels.job_token()), "visionEnabled": labels.vision_enabled()}
     out["push"] = {"enabled": push.enabled()}
+    out["community"] = {"enabled": community.enabled(), "missing": community.missing_settings(),
+                        "cdn": bool(os.environ.get("COMMUNITY_MEDIA_URL")), "admins": len(community.admin_emails())}
     if db.EPHEMERAL:
         out["warning"] = ("No DATABASE_URL: data is kept in a temporary file per server instance, "
                           "so accounts and plans can disappear or not be found. Set DATABASE_URL to Postgres.")
@@ -324,6 +326,7 @@ def withdraw_consent(response: Response, u: db.User = Depends(current_user), s: 
 
 
 def _delete_user_data(s: Session, user_id: str) -> None:
+    community_api.purge_user(s, user_id)
     for t in db.USER_TABLES:
         s.exec(delete(t).where(t.user_id == user_id))
 
@@ -1744,4 +1747,5 @@ async def billing_webhook(request: Request, s: Session = Depends(db.get_session)
     return {"ok": True}
 
 
+router.include_router(community_api.build_router(current_user))
 app.include_router(router, prefix=API_PREFIX)

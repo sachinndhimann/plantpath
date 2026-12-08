@@ -191,6 +191,7 @@ function RecipeInner() {
             <div className="row">
               {r.userCreated ? <Link className="btn sm secondary" href={`/recipes/new?edit=${r.id}`}><Icon name="edit" size={16} /> Edit</Link>
                 : <button className="btn sm secondary" onClick={duplicate}><Icon name="copy" size={16} /> Duplicate &amp; edit</button>}
+              <Link className="btn sm ghost" href={`/community?recipe=${encodeURIComponent(r.id)}`}><Icon name="chat" size={16} /> See what people made</Link>
               <button className="btn sm ghost" onClick={() => setSheet("report")}><Icon name="alert" size={16} /> Report a problem</button>
             </div>
             {r.cooked > 0 && <p className="tiny muted">You&apos;ve cooked this {r.cooked} time{r.cooked > 1 ? "s" : ""}{r.rating ? ` · rated ${r.rating}/5` : ""}.</p>}
