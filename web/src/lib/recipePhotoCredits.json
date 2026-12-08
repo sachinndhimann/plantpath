@@ -1,6 +1,7 @@
 {
   "veg-poha": {
     "src": "/recipes/veg-poha.webp",
+    "srcSmall": "/recipes/veg-poha-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Poha, a snack made of flattened rice.jpg",
@@ -12,6 +13,7 @@
   },
   "besan-tofu-chilla": {
     "src": "/recipes/besan-tofu-chilla.webp",
+    "srcSmall": "/recipes/besan-tofu-chilla-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Chilla besan.JPG",
@@ -23,6 +25,7 @@
   },
   "masala-oats": {
     "src": "/recipes/masala-oats.webp",
+    "srcSmall": "/recipes/masala-oats-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Masala Oats by Dr. Raju Kasambe DSCN7840 (8).jpg",
@@ -34,6 +37,7 @@
   },
   "moong-chilla": {
     "src": "/recipes/moong-chilla.webp",
+    "srcSmall": "/recipes/moong-chilla-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Pesarattu with ginger chutney.jpg",
@@ -45,6 +49,7 @@
   },
   "dal-tadka-rice": {
     "src": "/recipes/dal-tadka-rice.webp",
+    "srcSmall": "/recipes/dal-tadka-rice-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Dal Tadka-Delhi.jpg",
@@ -56,6 +61,7 @@
   },
   "rajma-chawal": {
     "src": "/recipes/rajma-chawal.webp",
+    "srcSmall": "/recipes/rajma-chawal-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Rajma, kidney beans, served with chawal, rice.jpg",
@@ -67,6 +73,7 @@
   },
   "chana-masala-roti": {
     "src": "/recipes/chana-masala-roti.webp",
+    "srcSmall": "/recipes/chana-masala-roti-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Chana masala (5727362126).jpg",
@@ -78,6 +85,7 @@
   },
   "soya-pulao": {
     "src": "/recipes/soya-pulao.webp",
+    "srcSmall": "/recipes/soya-pulao-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Pulav with vegetables and soya chunks.jpg",
@@ -89,6 +97,7 @@
   },
   "aloo-gobi-dal": {
     "src": "/recipes/aloo-gobi-dal.webp",
+    "srcSmall": "/recipes/aloo-gobi-dal-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Aloo gobi.jpg",
@@ -100,6 +109,7 @@
   },
   "masoor-khichdi": {
     "src": "/recipes/masoor-khichdi.webp",
+    "srcSmall": "/recipes/masoor-khichdi-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Masala Khichadi.jpg",
@@ -111,6 +121,7 @@
   },
   "tofu-bhurji-bajra": {
     "src": "/recipes/tofu-bhurji-bajra.webp",
+    "srcSmall": "/recipes/tofu-bhurji-bajra-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Tofu Scramble in New Orleans.jpg",
@@ -122,6 +133,7 @@
   },
   "veg-stew-rice": {
     "src": "/recipes/veg-stew-rice.webp",
+    "srcSmall": "/recipes/veg-stew-rice-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Ishtu Potato Stew (15728955899).jpg",
@@ -133,6 +145,7 @@
   },
   "chana-chaat": {
     "src": "/recipes/chana-chaat.webp",
+    "srcSmall": "/recipes/chana-chaat-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Punjabi Chana Chaat.JPG",
@@ -144,6 +157,7 @@
   },
   "til-ladoo": {
     "src": "/recipes/til-ladoo.webp",
+    "srcSmall": "/recipes/til-ladoo-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Til Ke Laddu, a traditional dessert snack food for winter solar festival of Makar Sankranti.jpg",
@@ -155,6 +169,7 @@
   },
   "yogurt-chia-bowl": {
     "src": "/recipes/yogurt-chia-bowl.webp",
+    "srcSmall": "/recipes/yogurt-chia-bowl-480.webp",
     "width": 1200,
     "height": 900,
     "title": "Lima Region chia pudding (Unsplash).jpg",
