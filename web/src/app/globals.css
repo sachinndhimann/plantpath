@@ -707,3 +707,41 @@ textarea.input { min-height: 110px; resize: vertical; }
 @media (max-width: 599px) { .wv-brand span { font-size: 17px; } .wv-bar { gap: 8px; } .wv-bar .seg button { padding: 0 8px; } .wv-nav .btn { flex: 1; } .wv-live-grid span { font-size: 12px; } }
 .wv-sources summary h2 { font-family: inherit; font-weight: 700; color: inherit; }
 html:not([lang^="en"]) .eyebrow, html:not([lang^="en"]) .side .group, html:not([lang^="en"]) .mrow .sl { letter-spacing: 0; } /* spacing breaks Devanagari/Gurmukhi letter joins */
+
+/* ---------- Community ---------- */
+.ccards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+@media (max-width: 599px) { .ccards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.ccard { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; text-decoration: none; color: inherit; box-shadow: var(--shadow); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+.ccard:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.ccard-media { position: relative; aspect-ratio: 4 / 5; background: #EFE7D4; overflow: hidden; }
+.ccard-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--ease); }
+.ccard:hover .ccard-media img { transform: scale(1.04); }
+.ccard-ph { display: grid; place-items: center; height: 100%; }
+.ccard-play, .ccard-count, .ccard-hidden { position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgb(20 24 18 / 62%); color: #fff; backdrop-filter: blur(4px); }
+.ccard-play { left: 10px; bottom: 10px; }
+.ccard-count { right: 10px; top: 10px; }
+.ccard-hidden { left: 10px; top: 10px; background: var(--mustard); color: #2b1d00; }
+.ccard .body { padding: 12px 14px 14px; display: grid; gap: 5px; align-content: start; }
+.ccard h3 { font-size: 16px; line-height: 1.3; margin: 0; }
+@media (max-width: 599px) { .ccard .body { padding: 10px 11px 12px; } .ccard h3 { font-size: 15px; } }
+select.chip { appearance: auto; padding-right: 10px; color: inherit; }
+.cpost { max-width: 760px; }
+.cmedia { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: var(--radius); scrollbar-width: none; }
+.cmedia img { flex: none; width: 100%; max-height: 72vh; height: auto; object-fit: cover; scroll-snap-align: center; border-radius: var(--radius); background: #EFE7D4; }
+.cmedia.video { display: block; background: #111; }
+.cmedia video { display: block; width: 100%; max-height: 78vh; background: #111; }
+.ccomments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ccomments li { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.ccomments p { margin: 6px 0 0; white-space: pre-wrap; }
+.cnew { max-width: 760px; }
+.cthumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.cthumb { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #EFE7D4; }
+.cthumb img { width: 100%; height: 100%; object-fit: cover; }
+.cthumb .iconbtn { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; min-height: 0; background: rgb(255 255 255 / 90%); }
+.cpick { display: grid; place-items: center; align-content: center; gap: 4px; aspect-ratio: 1; border: 2px dashed #d6ccb6; border-radius: 14px; cursor: pointer; color: var(--green); text-align: center; padding: 8px; }
+.cpick.wide { aspect-ratio: auto; min-height: 150px; }
+.cpick:hover { border-color: var(--leaf); background: var(--green-tint); }
+.cvideo-prev { display: grid; gap: 8px; }
+.cvideo-prev video { width: 100%; max-height: 60vh; border-radius: 14px; background: #111; }
+.cbox { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; cursor: pointer; min-height: 40px; }
+.cbox input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--leaf); }

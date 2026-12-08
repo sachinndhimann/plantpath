@@ -116,7 +116,7 @@ def _client_for(key_id: str, secret: str, reg: str, endpoint: str):
     return boto3.client(
         "s3", region_name=reg, aws_access_key_id=key_id, aws_secret_access_key=secret,
         endpoint_url=endpoint or None,
-        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"},
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path" if endpoint else "virtual"},
                       retries={"max_attempts": 3, "mode": "standard"}),
     )
 
