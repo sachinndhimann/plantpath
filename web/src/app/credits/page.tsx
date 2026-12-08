@@ -14,7 +14,7 @@ export default function CreditsPage() {
         {photos.map(([id, p]) => (
           <li key={id} className="row" style={{ gap: 12, flexWrap: "nowrap", alignItems: "center" }}>
             <Link href={`/recipes/${id}`} style={{ position: "relative", width: 72, height: 54, borderRadius: 10, overflow: "hidden", flex: "none" }} aria-hidden tabIndex={-1}>
-              <Image src={p.src} alt="" fill sizes="72px" style={{ objectFit: "cover" }} />
+              <Image src={p.srcSmall ?? p.src} alt="" fill sizes="72px" unoptimized style={{ objectFit: "cover" }} />
             </Link>
             <span className="small">
               <Link href={`/recipes/${id}`}><b>{p.title ? p.title.replace(/\.(jpe?g|png|webp)$/i, "") : id}</b></Link><br />

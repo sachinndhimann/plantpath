@@ -16,7 +16,7 @@ import sharp from "sharp";
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const UA = "PlantPathRecipePhotos/1.0 (https://github.com/sachinndhimann/plantpath)";
 const ALLOWED = /^(CC0|Public domain|PD.*|CC BY(-SA)? [1-4]\.0.*)$/i;
-const W = 1200, H = 900;
+const W = 1200, H = 900, SMALL_W = 480, SMALL_H = 360;
 
 const strip = (s = "") => s.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 
@@ -94,8 +94,11 @@ async function build() {
       buf = await fs.readFile(path.join(ROOT, "scripts", "photo-src", entry.local));
       credit = { author: entry.credit ?? "PlantPath", license: entry.license ?? "All rights reserved", own: true };
     } else continue;
+    // Two pre-sized files: Vercel Services doesn't serve Next's /_next/image optimizer, so the
+    // app picks between these itself (see DishArt's loader) instead of resizing on request.
     await crop(buf, entry.focus).webp({ quality: 72 }).toFile(path.join(outDir, `${id}.webp`));
-    credits[id] = { src: `/recipes/${id}.webp`, width: W, height: H, ...credit };
+    await crop(buf, entry.focus, SMALL_W, SMALL_H).webp({ quality: 70 }).toFile(path.join(outDir, `${id}-${SMALL_W}.webp`));
+    credits[id] = { src: `/recipes/${id}.webp`, srcSmall: `/recipes/${id}-${SMALL_W}.webp`, width: W, height: H, ...credit };
     console.log(`photo ${id}: ${credit.title ?? entry.local} (${credit.license})`);
   }
   await fs.writeFile(creditsPath, JSON.stringify(credits, null, 2) + "\n");
