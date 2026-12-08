@@ -209,6 +209,13 @@ export default function Home() {
             <Link href="/nutrients"><span className="ic"><Icon name="shield" size={20} /></span><b className="small">{tr("Nutrient guide")}</b></Link>
             <Link href="/recipes/new"><span className="ic"><Icon name="plus" size={20} /></span><b className="small">{tr("Add a recipe")}</b></Link>
           </div>
+          {me?.profile?.refGroup === "man" && (
+            <Link href="/mens-health" className="card warm row" style={{ textDecoration: "none", flexWrap: "nowrap", padding: 14 }}>
+              <span className="ic"><Icon name="heart" size={20} /></span>
+              <span style={{ minWidth: 0, flex: 1 }}><b className="small">{tr("Men's health")}</b><br /><span className="tiny muted">{tr("Check the nutrients that support healthy testosterone.")}</span></span>
+              <Icon name="chev" size={16} />
+            </Link>
+          )}
           <ReviewNote />
         </section>
       </div>

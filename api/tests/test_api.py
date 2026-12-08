@@ -880,3 +880,41 @@ def test_protein_powder_counts_and_resizes_plan(client):
     sid = r.json()["id"]
     client.put(f"/supplements/{sid}", json={**ok, "stopDate": "2000-01-01", "startDate": "1999-01-01"}, headers=h)
     assert client.get(f"/today?date={today}", headers=h).json()["powderProtein"] == 0
+
+
+def test_mens_health_checklist(client):
+    h = hdr()
+    client.put("/me/profile", json={**PROFILE, "refGroup": "man", "weightKg": 70, "heightCm": 175}, headers=h)
+    today = date.today().isoformat()
+    r = client.get("/mens-health", params={"end": today}, headers=h).json()
+    assert r["isMan"] is True and r["loggedDays"] == 0
+    codes = {i["code"]: i for i in r["checklist"]}
+    assert set(codes) == {"energy", "fat", "protein", "zinc", "b12", "vitd"}
+    assert codes["energy"]["status"] == "no data"
+    assert codes["b12"]["status"] == "may need attention" and codes["b12"]["action"] == "b12"
+    assert codes["vitd"]["status"] == "check with a test"  # never flagged from food logs alone
+    assert any(t["name"] == "Total testosterone" for t in r["bloodTests"])
+    assert {n["code"] for n in r["nutrients"]} >= {"zinc", "fat", "vitd", "b12", "magnesium", "protein", "energy"}
+    client.post("/supplements", json={"product": "My B12", "nutrient": "b12", "amount": 1, "unit": "tablet",
+                                      "schedule": "daily", "startDate": today}, headers=h)
+    client.post("/supplements", json={"product": "My D3", "nutrient": "vitd", "amount": 1, "unit": "tablet",
+                                      "schedule": "weekly", "startDate": today}, headers=h)
+    r2 = {i["code"]: i for i in client.get("/mens-health", params={"end": today}, headers=h).json()["checklist"]}
+    assert r2["b12"]["status"] == "on track" and r2["vitd"]["status"] == "on track"
+
+
+def test_mens_health_reads_logged_days(client):
+    h = hdr()
+    client.put("/me/profile", json={**PROFILE, "refGroup": "man"}, headers=h)
+    start = date.today() - timedelta(days=3)
+    client.post("/plan/generate", json={"start": start.isoformat()}, headers=h)
+    client.post("/plan/accept", headers=h)
+    for i in range(3):
+        d = (start + timedelta(days=i)).isoformat()
+        for m in client.get("/today", params={"date": d}, headers=h).json()["meals"]:
+            client.post(f"/plan/meals/{m['id']}/log", json={"status": "eaten"}, headers=h)
+    r = client.get("/mens-health", params={"end": date.today().isoformat()}, headers=h).json()
+    assert r["loggedDays"] == 3 and r["enoughData"] is True
+    statuses = {i["code"]: i["status"] for i in r["checklist"]}
+    assert statuses["energy"] in {"on track", "getting there", "may need attention"}
+    assert statuses["fat"] in {"on track", "getting there", "may need attention"}

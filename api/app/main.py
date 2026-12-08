@@ -23,6 +23,7 @@ from . import auth, billing, db, labels, privacy, push
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
+from .data import mens_health as MH
 from .data.ingredients import INGREDIENTS
 from .data.nutrients import EDUCATION, NUTRIENTS, REFERENCES, SAFETY_NOTE
 from .data.products import CATEGORIES as PRODUCT_CATEGORIES, CHECKED_AT as PRODUCTS_CHECKED_AT, PRODUCTS, PRODUCTS_BY_ID
@@ -1534,6 +1535,82 @@ def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depend
     return {"end": end, "headline": headline, "wins": wins[:5], "watch": watch[:3], "suggestion": tip,
             "loggedDays": logged, "days": days, "enoughData": enough,
             "note": "Averages use only the days you logged, so a day you forgot to log doesn't count against you. Estimates are educational, not medical advice."}
+
+
+# ---------------------------------------------------------------- men's health
+
+def _active_sup(s: Session, u: db.User, nutrient: str) -> bool:
+    return s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id, db.Supplement.nutrient == nutrient,
+                                              db.Supplement.stop_date == None)).first() is not None  # noqa: E711
+
+
+@router.get("/mens-health")
+def mens_health(end: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """Education on the nutrients linked to men's hormone health on a plant-based diet, plus a
+    7-day checklist from the person's own logs. Rule-based and educational: never a diagnosis.
+    Free for everyone (it uses the 7-day window)."""
+    p = progress(end=end, days=7, u=u, s=s)
+    logged = p["loggedDays"]
+    enough = logged >= MIN_DAYS_FOR_STATUS
+    cov = {c["code"]: c for c in p["coverage"]}
+    targets = compute_targets(u.profile, u.target_overrides)
+
+    end_d = parse_date(end)
+    start = (end_d - timedelta(days=6)).isoformat()
+    logs = s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.date >= start,
+                                       db.Log.date <= end_d.isoformat())).all()
+    tot: dict = {}
+    for lg in logs:
+        tot = add_nutrients(tot, lg.nutrients)
+    avg_energy = tot.get("energy", 0) / logged if logged else 0
+    avg_fat = tot.get("fat", 0) / logged if logged else 0
+
+    def early(status):
+        return status if enough else ("no data" if not logged else "too early to tell")
+
+    e_target = targets["energy"]["value"]
+    e_ratio = avg_energy / e_target if e_target else 0
+    fat_share = (avg_fat * 9 / avg_energy) if avg_energy else 0
+    has_b12, has_d = _has_b12_source(s, u), _active_sup(s, u, "vitd")
+    items = [
+        {"code": "energy", "label": "Eating enough overall",
+         "detail": f"About {round(avg_energy)} of ~{e_target} kcal a day on days you logged",
+         "status": early("on track" if e_ratio >= 0.9 else "getting there" if e_ratio >= 0.75 else "may need attention")},
+        {"code": "fat", "label": "Enough healthy fat",
+         "detail": f"About {round(fat_share * 100)}% of your energy from fat (a quarter to a third is typical)",
+         "status": early("on track" if fat_share >= MH.FAT_SHARE_OK else "getting there"
+                         if fat_share >= MH.FAT_SHARE_LOW else "may need attention")},
+    ]
+    for code, label in [("protein", "Protein"), ("zinc", "Zinc")]:
+        c = cov[code]
+        items.append({"code": code, "label": label, "detail": f"About {round(c['avg']) if c['avg'] >= 20 else round(c['avg'], 1)} of ~{c['target']} {c['unit']} a day",
+                      "status": c["status"]})
+    b12 = cov["b12"]
+    items.append({"code": "b12", "label": "A reliable B12 source",
+                  "detail": "B12 source set up" if has_b12 else "Fortified foods or a supplement you take",
+                  "status": "on track" if has_b12 or (enough and b12["status"] == "on track") else "may need attention",
+                  "action": None if has_b12 else "b12"})
+    # Food rarely covers vitamin D and sunlight isn't tracked, so we never flag it from logs alone.
+    items.append({"code": "vitd", "label": "Vitamin D",
+                  "detail": "Supplement logged" if has_d else "Sunlight isn't tracked; a blood test tells you more",
+                  "status": "on track" if has_d else "check with a test"})
+    watch = [i for i in items if i["status"] == "may need attention"]
+    if not logged:
+        headline = "Log a few days of meals and your checklist will fill in."
+    elif not enough:
+        headline = f"You logged on {logged} of 7 days, so it's still early to read patterns."
+    elif watch:
+        headline = f"Mostly a good base, with {len(watch)} {'thing' if len(watch) == 1 else 'things'} worth a look."
+    else:
+        headline = "Your logged week covers the basics for hormone health."
+    return {
+        "end": end, "loggedDays": logged, "enoughData": enough, "isMan": (u.profile or {}).get("refGroup") == "man",
+        "headline": headline, "checklist": items,
+        "summary": MH.SUMMARY, "nutrients": MH.NUTRIENTS, "lifestyle": MH.LIFESTYLE,
+        "symptoms": MH.SYMPTOMS, "bloodTests": MH.BLOOD_TESTS, "bloodTestNote": MH.BLOOD_TEST_NOTE,
+        "references": MH.REFERENCES, "targetSource": targets["energy"]["source"],
+        "note": "Averages use only the days you logged. Estimates are educational, not medical advice, and can't tell you your testosterone level.",
+    }
 
 
 class WeightIn(BaseModel):
