@@ -419,6 +419,8 @@ textarea.input { min-height: 110px; resize: vertical; }
 .btn.buy svg { flex: none; }
 .badge { max-width: 100%; white-space: normal; }
 
+/* Comfortable tap targets for links that sit alone in a row (card headers, meal titles). */
+.card-head > a, .meal .title, .daymeals .t { display: inline-flex; align-items: center; min-height: 40px; }
 /* An odd last card fills the row on phones instead of sitting alone at half width. */
 @media (max-width: 559px) { .cards.odd-wide > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 

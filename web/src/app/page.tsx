@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { MealRow } from "@/components/MealCard";
 import { Empty, ErrorState, LoadingBlock, NutrientBar, ReviewNote } from "@/components/ui";
 import { useApi } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useT, useTS } from "@/lib/i18n";
 import { LOCALE, useLang } from "@/lib/i18n";
 import { dayLabel, fmtNum, localISO, parseLocal } from "@/lib/format";
 import type { Meal, Nutrients, Targets } from "@/lib/types";
@@ -56,6 +56,7 @@ function Ring({ pct }: { pct: number }) {
 export default function Home() {
   const { me } = useMe();
   const tr = useT();
+  const ts = useTS();
   const [lang] = useLang();
   const today = localISO();
   const { data, error, loading, reload } = useApi<Today>(`/today?date=${today}`);
@@ -116,7 +117,7 @@ export default function Home() {
               );
             })}
           </div>
-          <p className="small">{data.suggestion.text}</p>
+          <p className="small">{ts(data.suggestion.text)}</p>
           {!data.b12SourceSet && (
             <Link href="/nutrients/b12" className="btn sm mustard" style={{ justifySelf: "start" }}><Icon name="pill" size={16} /> {tr("Set up a B12 source")}</Link>
           )}
@@ -158,7 +159,7 @@ export default function Home() {
           {showRecap && (
             <div className="card warm stack-sm" style={{ marginTop: 14, boxShadow: "none" }} aria-live="polite">
               <h3>{tr("Today, in short")}</h3>
-              <p className="small">{data.recap.text} {allLogged ? tr("That’s a complete picture of your day.") : tr("Thanks for keeping track.")}</p>
+              <p className="small">{ts(data.recap.text)} {allLogged ? tr("That’s a complete picture of your day.") : tr("Thanks for keeping track.")}</p>
             </div>
           )}
         </section>
