@@ -1,0 +1,45 @@
+name: Recipe photos
+
+# Fetches the openly licensed recipe photos listed in web/recipe-photos.json from
+# Wikimedia Commons, checks each licence, crops them to 4:3 WebP cards and commits
+# web/public/recipes/*.webp + web/src/lib/recipePhotoCredits.json back to the branch.
+# Runs when the manifest changes on a branch (not main), or by hand from the Actions tab.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - web/recipe-photos.json
+      - web/scripts/recipe-photos.mjs
+      - web/scripts/photo-src/**
+      - photo-review/candidates.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install sharp
+        working-directory: web
+        run: npm install --no-save --no-audit --no-fund sharp@0.34
+      - name: Review contact sheets
+        if: hashFiles('photo-review/candidates.json') != ''
+        working-directory: web
+        run: node scripts/recipe-photos.mjs --review ../photo-review/candidates.json
+      - name: Build recipe photos
+        working-directory: web
+        run: node scripts/recipe-photos.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A web/public/recipes web/src/lib/recipePhotoCredits.json photo-review || true
+          git diff --cached --quiet && { echo "No changes"; exit 0; }
+          git commit -m "Update recipe photos from Wikimedia Commons"
+          git push
