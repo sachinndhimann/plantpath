@@ -1,11 +1,26 @@
+import Image from "next/image";
+import { recipePhoto } from "@/lib/recipePhotos";
 import type { DishArt as Art } from "@/lib/types";
 
 /**
- * Illustrated dish placeholder drawn from the recipe's own colour, used until
- * licensed recipe photography is available. Each art type suggests the dish
+ * Recipe picture. Shows the recipe's real photo when one is listed in recipePhotos
+ * (pass `id`), otherwise an illustrated dish placeholder drawn from the recipe's own colour. Each art type suggests the dish
  * form: dal with tadka, curry, greens, rice, flatbread, porridge, bowl, ladoos, stew.
  */
-export default function DishArt({ art, hue, title, className }: { art: Art; hue: string; title: string; className?: string }) {
+export default function DishArt({ id, art, hue, title, className, sizes = "(max-width: 700px) 100vw, 360px", priority = false }:
+  { id?: string; art: Art; hue: string; title: string; className?: string; sizes?: string; priority?: boolean }) {
+  const photo = recipePhoto(id);
+  if (photo) {
+    return (
+      <span className={`art photo ${className ?? ""}`}>
+        <Image src={photo.src} alt={title} fill sizes={sizes} priority={priority} style={{ objectFit: "cover" }} />
+      </span>
+    );
+  }
+  return <Illustration art={art} hue={hue} title={title} className={className} />;
+}
+
+function Illustration({ art, hue, title, className }: { art: Art; hue: string; title: string; className?: string }) {
   const id = `g${hue.replace("#", "")}${art}`;
   return (
     <svg className={`art ${className ?? ""}`} viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" role="img"

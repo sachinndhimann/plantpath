@@ -134,7 +134,7 @@ export default function Home() {
         </Link>
 
         <Link href="/recipes" className="promo" aria-label={tr("Explore plant-based recipes")}>
-          <DishArt art={promo?.art ?? "bowl"} hue={promo?.hue ?? "#d99b28"} title="Plant-based recipes" />
+          <DishArt id={promo?.id ?? "rajma-chawal"} art={promo?.art ?? "bowl"} hue={promo?.hue ?? "#d99b28"} title="Plant-based recipes" sizes="(max-width: 700px) 100vw, 480px" />
           <div className="in">
             <span className="badge mustard">{tr("Indian home cooking")}</span>
             <h3>{tr("Explore new plant-based recipes")}</h3>

@@ -188,6 +188,15 @@ textarea.input { min-height: 110px; resize: vertical; }
 .rcard:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .rcard .art { border-radius: 0 !important; }
 .rcard .art { aspect-ratio: 16 / 10; height: auto !important; flex: none; }
+/* Real recipe photos (DishArt with a photo). Sizes come from the same .art rules as the illustrations. */
+.art.photo { display: block; position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; background: #EFE7D4; }
+.art.photo img { transition: transform .5s var(--ease); }
+.rcard .art, .rcard .art.photo { aspect-ratio: 4 / 3; }
+@media (max-width: 599px) { .rcard .art, .rcard .art.photo { aspect-ratio: 16 / 10; } }
+.rcard:hover .art.photo img { transform: scale(1.04); }
+.hero .art.photo, .thumb .art.photo { height: 100%; aspect-ratio: auto; }
+.photo-credit { font-size: 11px; line-height: 1.4; color: var(--ink-2); }
+.photo-credit a { color: inherit; }
 .rcard .body { flex: 1; align-content: start; }
 .rcard .body { padding: 14px 16px 16px; display: grid; gap: 6px; }
 .hero { border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; max-height: 340px; width: 100%; }

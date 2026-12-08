@@ -34,7 +34,7 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
     <article className={`meal ${isNext ? "next" : ""} ${meal.status === "skipped" ? "dim" : ""}`} aria-label={`${tr(SLOT_LABEL[meal.slot])}: ${r?.title ?? tr("your own meal")}`}>
       {r ? (
         <Link href={`/recipes/${r.id}?servings=${meal.servings}`} aria-hidden tabIndex={-1} style={{ display: "block" }}>
-          <DishArt art={r.art} hue={r.hue} title={r.title} />
+          <DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} />
         </Link>
       ) : (
         <div className="art" style={{ display: "grid", placeItems: "center", background: "var(--cream-2)", borderRadius: 12, height: 72, aspectRatio: "auto" }}><Icon name="pot" size={28} stroke="var(--ink-2)" /></div>
@@ -93,7 +93,7 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
   return (
     <div className="mrow">
       {r ? (
-        <Link href={`/recipes/${r.id}?servings=${meal.servings}`} className="thumb" aria-hidden tabIndex={-1}><DishArt art={r.art} hue={r.hue} title={r.title} /></Link>
+        <Link href={`/recipes/${r.id}?servings=${meal.servings}`} className="thumb" aria-hidden tabIndex={-1}><DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} /></Link>
       ) : (
         <span className="thumb own"><Icon name="pot" size={24} stroke="var(--ink-2)" /></span>
       )}
@@ -228,7 +228,7 @@ function SwapSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void;
         {data && data.length === 0 && <p className="muted">{tr("No other recipes fit your allergies and preferences for this slot yet.")}</p>}
         {data?.map((o) => (
           <button key={o.recipeId} className="opt" onClick={() => swap(o.recipeId)}>
-            <DishArt art={o.art} hue={o.hue} title={o.title} />
+            <DishArt id={o.recipeId} art={o.art} hue={o.hue} title={o.title} sizes="56px" />
             <span className="stack-sm" style={{ gap: 2 }}>
               <b>{o.title}</b>
               <span className="tiny muted tnum">{fmtNum(o.perServing.protein, 1)} {tr("g protein")} · {fmtNum(o.perServing.energy)} {tr("kcal")} · {o.minutes} {tr("min")} · {rupees(o.costPerServing)}</span>

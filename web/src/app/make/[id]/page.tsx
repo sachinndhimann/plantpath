@@ -82,7 +82,7 @@ export default function GuidePage() {
           <section className="stack-sm">
             <h2>Recipes that use it</h2>
             <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
-              {g.recipes.map((r) => <Link key={r.id} href={`/recipes/${r.id}`} className="rcard"><DishArt art={r.art} hue={r.hue} title={r.title} /><div className="body"><h3 style={{ fontSize: 14 }}>{r.title}</h3></div></Link>)}
+              {g.recipes.map((r) => <Link key={r.id} href={`/recipes/${r.id}`} className="rcard"><DishArt id={r.id} art={r.art} hue={r.hue} title={r.title} /><div className="body"><h3 style={{ fontSize: 14 }}>{r.title}</h3></div></Link>)}
             </div>
           </section>
         )}

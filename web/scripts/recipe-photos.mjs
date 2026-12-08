@@ -86,8 +86,10 @@ async function build() {
     if (entry.commons) {
       const info = await commonsInfo(entry.commons);
       buf = await download(info.url);
-      credit = { ...info, modified: "Cropped and resized" };
+      credit = { ...info, ...(entry.author && { author: entry.author }), modified: "Cropped and resized" };
       delete credit.url;
+      // Attribution licences need a named author: set "author" in the manifest when Commons has none.
+      if (credit.author === "Unknown" && !/^(CC0|Public domain|PD)/i.test(credit.license)) throw new Error(`No author for ${entry.commons}; add "author" to the manifest`);
     } else if (entry.local) {
       buf = await fs.readFile(path.join(ROOT, "scripts", "photo-src", entry.local));
       credit = { author: entry.credit ?? "PlantPath", license: entry.license ?? "All rights reserved", own: true };

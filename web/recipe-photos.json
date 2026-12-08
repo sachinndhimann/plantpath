@@ -1,5 +1,5 @@
 {
-  "_readme": "Recipe photos, keyed by recipe id. 'commons' = exact Wikimedia Commons file name (licence is checked: CC0, public domain, CC BY, CC BY-SA only). For your own photo put the file in web/scripts/photo-src/ and use { \"local\": \"file.jpg\", \"credit\": \"Photo: Your name\" }. 'focus' (optional): attention, centre, top, bottom, left, right. The Recipe photos GitHub Action rebuilds web/public/recipes/ when this file changes. Recipes not listed keep their illustration.",
+  "_readme": "Recipe photos, keyed by recipe id. 'commons' = exact Wikimedia Commons file name (licence is checked: CC0, public domain, CC BY, CC BY-SA only). For your own photo put the file in web/scripts/photo-src/ and use { \"local\": \"file.jpg\", \"credit\": \"Photo: Your name\" }. 'author' (optional) overrides a missing author on Commons. 'focus' (optional): attention, centre, top, bottom, left, right. The Recipe photos GitHub Action rebuilds web/public/recipes/ when this file changes. Recipes not listed keep their illustration.",
   "veg-poha": { "commons": "Poha, a snack made of flattened rice.jpg" },
   "besan-tofu-chilla": { "commons": "Chilla besan.JPG" },
   "masala-oats": { "commons": "Masala Oats by Dr. Raju Kasambe DSCN7840 (8).jpg", "focus": "centre" },
@@ -8,7 +8,7 @@
   "rajma-chawal": { "commons": "Rajma, kidney beans, served with chawal, rice.jpg" },
   "chana-masala-roti": { "commons": "Chana masala (5727362126).jpg" },
   "soya-pulao": { "commons": "Pulav with vegetables and soya chunks.jpg", "focus": "centre" },
-  "aloo-gobi-dal": { "commons": "Aloo gobi.jpg", "focus": "centre" },
+  "aloo-gobi-dal": { "commons": "Aloo gobi.jpg", "focus": "centre", "author": "Paul Goyette (Flickr: pgoyette)" },
   "masoor-khichdi": { "commons": "Masala Khichadi.jpg" },
   "tofu-bhurji-bajra": { "commons": "Tofu Scramble in New Orleans.jpg" },
   "veg-stew-rice": { "commons": "Ishtu Potato Stew (15728955899).jpg" },
