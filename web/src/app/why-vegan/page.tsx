@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import Icon from "@/components/Icon";
 import { LANGS, LOCALE, useLang, useT } from "@/lib/i18n";
 import {
-  DAIRY_CHAIN, FIRST_STEPS, GROUND, HELPS, HERO_QUESTIONS, HOOK, PATHS, PER_SECOND, PROMISES, SOURCES, SWAPS, TRIAL, WHAT_IS,
+  DAIRY_CHAIN, FIRST_STEPS, GROUND, HELPS, HERO_QUESTIONS, HOOK, PATHS, PER_SECOND, PROMISES, SINGER, SOURCES, SWAPS, TRIAL, WHAT_IS,
   pick, type GroundFact, type Path, type SourceId,
 } from "@/lib/whyVegan";
 
@@ -320,6 +320,75 @@ function SwapCard() {
   );
 }
 
+/** Peter Singer's case for animal liberation, in our own words, with the main objections. */
+function Singer({ onThink }: { onThink: () => void }) {
+  const tr = useT();
+  const [lang] = useLang();
+  const [chosen, setChosen] = useState<number>();
+  return (
+    <section id="singer" className="wv-sec rv" aria-labelledby="singer-h">
+      <div className="wv-singer">
+        <div className="wv-singer-top">
+          <div className="stack-sm">
+            <p className="wv-eyebrow">{pick(SINGER.eyebrow, lang)}</p>
+            <h2 id="singer-h" className="wv-h2">{pick(SINGER.title, lang)}</h2>
+            <p className="wv-p">{SINGER.lead}</p>
+            <p className="wv-p small muted">{SINGER.origin}</p>
+          </div>
+          <blockquote className="wv-quote wv-singer-q">
+            <p>“{SINGER.quote.text}”</p>
+            <cite className="tiny muted">{SINGER.quote.cite}</cite>
+          </blockquote>
+        </div>
+
+        <h3 className="wv-h3">{tr("The argument in six ideas")}</h3>
+        <ol className="wv-ideas">
+          {SINGER.ideas.map((x, i) => (
+            <li key={x.icon}>
+              <span className="wv-ic"><Icon name={x.icon} size={18} /></span>
+              <span className="tiny muted wv-idea-n">0{i + 1}</span>
+              <b>{pick(x.title, lang)}</b>
+              <span className="small">{x.text}</span>
+            </li>
+          ))}
+        </ol>
+
+        <ol className="wv-years" aria-label={tr("Timeline")}>
+          {SINGER.timeline.map((t) => <li key={t.year}><b className="wv-num">{t.year}</b><span className="small muted">{t.text}</span></li>)}
+        </ol>
+
+        <fieldset className="wv-ask">
+          <legend>{tr("Try his test")}: {pick(SINGER.test.q, lang)}</legend>
+          <div className="wv-choices">
+            {SINGER.test.choices.map((c, i) => (
+              <button key={c.label} type="button" className="wv-choice" aria-pressed={chosen === i} onClick={() => setChosen(i)}>{c.label}</button>
+            ))}
+          </div>
+          <div aria-live="polite">
+            {chosen !== undefined && <p className="wv-reply"><Icon name="chat" size={16} /> {SINGER.test.choices[chosen]!.reply}</p>}
+          </div>
+        </fieldset>
+
+        <div className="card flat wv-push">
+          <h3 className="wv-h3">{tr("Where others disagree")}</h3>
+          <p className="small muted">{tr("Singer is influential, not unquestioned. Here are the main objections, so you can weigh them yourself.")}</p>
+          <ul className="wv-push-list">
+            {SINGER.pushback.map((x) => <li key={x.who}><b className="small">{x.who}</b><span className="small">{x.text}</span></li>)}
+          </ul>
+        </div>
+
+        <p className="wv-insight">{SINGER.india}</p>
+
+        <div className="row">
+          <button type="button" className="btn wv-dark" onClick={onThink}>{tr("Walk the critical-thinking path")} <Icon name="arrow" size={18} /></button>
+          <Link href="/myths" className="btn ghost">{tr("Read common objections")}</Link>
+        </div>
+        <Cite ids={SINGER.sources} />
+      </div>
+    </section>
+  );
+}
+
 const STEP_KEY = "pp_wv_first_step";
 
 function Commit() {
@@ -447,6 +516,7 @@ export default function WhyVeganPage() {
           <a href="#what" onClick={jump("what")}>{tr("Overview")}</a>
           <a href="#ground" onClick={jump("ground")}>{tr("Facts")}</a>
           <a href="#paths" onClick={jump("paths")}>{tr("Explore the paths")}</a>
+          <a href="#singer" onClick={jump("singer")}>{tr("Peter Singer")}</a>
           <a href="#commit" onClick={jump("commit")}>{tr("Get started")}</a>
         </nav>
         <div className="seg" role="group" aria-label={tr("Language")}>
@@ -549,6 +619,8 @@ export default function WhyVeganPage() {
           </div>
           {path && <Journey key={path.id} path={path} onClose={() => setHash("")} onPick={choose} />}
         </section>
+
+        <Singer onThink={() => choose("think")} />
 
         <Commit />
 

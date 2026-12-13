@@ -7,7 +7,10 @@
  * Voice: direct, short, questioning. It asks the reader to look at who is eating and why, treats
  * compassion as human nature rather than a profit-and-loss sum, sees diet as a consequence of
  * self-understanding, and treats environmental damage as a symptom of how we consume.
- * All wording is original. Don't quote or name any living teacher or book.
+ * All wording is original. Don't quote or name any living teacher or book. One exception, asked for
+ * by Sachin (2026-12-13): the SINGER section below names Peter Singer and his books, summarises
+ * his argument in our own words and quotes only one short, well-known line (Bentham's, which
+ * Singer builds on). Keep it that way: no long excerpts from his books.
  *
  * Content rules (keep these when editing):
  * - Pointed questions are fine; contempt is not. Never call the reader foolish, cruel or dishonest.
@@ -44,6 +47,11 @@ export const SOURCES = {
   unep2020: { title: "UNEP: Preventing the next pandemic, zoonotic diseases", date: "Jul 2020", url: "https://www.unep.org/resources/report/preventing-future-zoonotic-disease-outbreaks-protecting-environment-animals-and" },
   nyd2024: { title: "The New York Declaration on Animal Consciousness (report by Quanta Magazine)", date: "Apr 2024", url: "https://www.quantamagazine.org/insects-and-other-animals-have-consciousness-experts-declare-20240419/" },
   coi51a: { title: "Constitution of India, Part IVA, Article 51A(g)", date: "1976 amendment", url: "https://www.india.gov.in/sites/upload_files/npi/files/constitution/PartIVA.pdf" },
+  wikiAL: { title: "Wikipedia: Animal Liberation (book)", date: "accessed Dec 2026", url: "https://en.wikipedia.org/wiki/Animal_Liberation_(book)" },
+  princeton2023: { title: "Princeton Humanities: Peter Singer on “Animal Liberation Now”", date: "May 2023", url: "https://humanities.princeton.edu/2023/05/12/faculty-author-qa-peter-singer-on-animal-liberation-now/" },
+  sepAnimals: { title: "Stanford Encyclopedia of Philosophy: The Moral Status of Animals", date: "accessed Dec 2026", url: "https://plato.stanford.edu/entries/moral-animal/" },
+  bentham1789: { title: "Jeremy Bentham, An Introduction to the Principles of Morals and Legislation, ch. 17", date: "1789", url: "https://en.wikipedia.org/wiki/An_Introduction_to_the_Principles_of_Morals_and_Legislation" },
+  tlycs: { title: "The Life You Can Save (Singer’s book and charity)", date: "book 2009, accessed Dec 2026", url: "https://www.thelifeyoucansave.org/" },
   slade2023: { title: "Slade & Alleyne, The psychological impact of slaughterhouse employment: a systematic review", date: "2023", url: "https://pubmed.ncbi.nlm.nih.gov/34231439/" },
 } as const;
 export type SourceId = keyof typeof SOURCES;
@@ -506,3 +514,71 @@ export const HELPS: NextStep[] = [
   { href: "/products", label: "Products near you", icon: "products", hint: "Real Indian plant milks, curds, tofu and mock meats, with where they deliver." },
   { href: "/myths", label: "Myths & FAQ", icon: "chat", hint: "Calm, sourced answers when people question your plate." },
 ];
+
+/**
+ * Peter Singer and animal liberation: one section of the article, in our own words.
+ * Balanced on purpose: his argument, then where other thinkers push back.
+ */
+export const SINGER = {
+  eyebrow: { en: "A philosopher’s argument", hi: "एक दार्शनिक का तर्क", pa: "ਇੱਕ ਦਾਰਸ਼ਨਿਕ ਦੀ ਦਲੀਲ" } as Text,
+  title: { en: "Peter Singer and Animal Liberation", hi: "पीटर सिंगर और पशु मुक्ति", pa: "ਪੀਟਰ ਸਿੰਗਰ ਅਤੇ ਪਸ਼ੂ ਮੁਕਤੀ" } as Text,
+  lead: "Peter Singer is an Australian philosopher, born in 1946, who has taught for decades at Princeton University. In 1975 he published Animal Liberation, a book many people see as the starting point of the modern animal movement. He revised it in 2023 as Animal Liberation Now. Its case does not rest on love for animals. It rests on a simple question about fairness.",
+  origin: "It began over lunch. In 1970, as a graduate student at Oxford, Singer asked a fellow student why he had skipped the meat. The answer, and the reading that followed, changed his diet and his work.",
+  quote: { text: "The question is not, Can they reason? nor, Can they talk? but, Can they suffer?", cite: "Jeremy Bentham, 1789. Singer builds his argument on this line." },
+  ideas: [
+    {
+      icon: "heart",
+      title: { en: "Sentience draws the line", hi: "संवेदना ही रेखा है", pa: "ਸੰਵੇਦਨਾ ਹੀ ਰੇਖਾ ਹੈ" } as Text,
+      text: "What matters morally is whether a being can feel pain and pleasure. A stone has no interests. A hen, a pig or a buffalo calf does: it has an interest in not suffering.",
+    },
+    {
+      icon: "scale",
+      title: { en: "Equal consideration of interests", hi: "हितों पर बराबर विचार", pa: "ਹਿਤਾਂ ਉੱਤੇ ਬਰਾਬਰ ਵਿਚਾਰ" } as Text,
+      text: "Similar suffering should count the same, whoever feels it. This is not equal treatment: a pig has no use for a vote. It means a pig’s pain is not worth less just because it is a pig’s.",
+    },
+    {
+      icon: "alert",
+      title: { en: "Speciesism", hi: "प्रजातिवाद", pa: "ਪ੍ਰਜਾਤੀਵਾਦ" } as Text,
+      text: "Singer popularised this word (first used by the psychologist Richard Ryder in 1970) for giving less weight to a being’s interests only because of its species. He compares it to racism and sexism: a line drawn by group, not by what someone can feel.",
+    },
+    {
+      icon: "target",
+      title: { en: "A utilitarian basis", hi: "उपयोगितावादी आधार", pa: "ਉਪਯੋਗਤਾਵਾਦੀ ਆਧਾਰ" } as Text,
+      text: "Singer is a utilitarian: he asks which choice leads to less suffering and more well-being overall. He does not need the idea of “animal rights” to make his case, though he uses the word loosely.",
+    },
+    {
+      icon: "flame",
+      title: { en: "Factory farms and laboratories", hi: "फैक्ट्री फार्म और प्रयोगशालाएँ", pa: "ਫੈਕਟਰੀ ਫਾਰਮ ਅਤੇ ਪ੍ਰਯੋਗਸ਼ਾਲਾਵਾਂ" } as Text,
+      text: "The book’s two long case studies are animal experiments and intensive farming. His point: most of this suffering exists for convenience, habit and price, not need. For most readers, he concludes, the practical answer is to stop buying its products.",
+    },
+    {
+      icon: "globe",
+      title: { en: "From ideas to action", hi: "विचार से कर्म तक", pa: "ਵਿਚਾਰ ਤੋਂ ਕਰਮ ਤੱਕ" } as Text,
+      text: "The same logic runs through his later work: Practical Ethics (1979), The Life You Can Save (2009) on giving to fight extreme poverty, and The Most Good You Can Do (2015). He is often named as an inspiration of effective altruism, which asks how to do the most good with the time and money we have.",
+    },
+  ],
+  timeline: [
+    { year: "1970", text: "An Oxford lunch makes him rethink meat." },
+    { year: "1975", text: "Animal Liberation is published." },
+    { year: "1979", text: "Practical Ethics widens the argument." },
+    { year: "2009", text: "The Life You Can Save, on global poverty." },
+    { year: "2023", text: "Animal Liberation Now, fully revised." },
+  ],
+  test: {
+    q: { en: "If a dog were kept the way most broiler chickens are, would that be acceptable?", hi: "अगर किसी कुत्ते को वैसे रखा जाए जैसे ज़्यादातर ब्रॉयलर मुर्गियों को रखा जाता है, तो क्या यह ठीक होगा?", pa: "ਜੇ ਕਿਸੇ ਕੁੱਤੇ ਨੂੰ ਉਵੇਂ ਰੱਖਿਆ ਜਾਵੇ ਜਿਵੇਂ ਜ਼ਿਆਦਾਤਰ ਬ੍ਰਾਇਲਰ ਮੁਰਗੀਆਂ ਨੂੰ, ਤਾਂ ਕੀ ਇਹ ਠੀਕ ਹੋਵੇਗਾ?" } as Text,
+    choices: [
+      { label: "No, that would be cruel", reply: "Then Singer’s question follows: what makes it acceptable for the chicken? If both can suffer, the species alone is not a reason." },
+      { label: "Yes, if it’s legal and normal", reply: "That’s honest. Notice the rule you used is custom, not suffering. Singer asks whether custom is ever enough on its own." },
+      { label: "Dogs are different", reply: "In some ways they are, and Singer agrees differences can matter. His question is narrower: do they change how much the pain itself counts?" },
+      { label: "I’m not sure", reply: "That’s a good place to think from. You don’t have to settle it today. Just notice where your line is, and why it is there." },
+    ],
+  },
+  pushback: [
+    { who: "Rights theorists", text: "Tom Regan and others say each animal has value of its own that must not be traded away, even for a greater total good. They reach a stricter conclusion than Singer, by a different road." },
+    { who: "Abolitionists", text: "Some vegan thinkers, such as Gary Francione, say supporting bigger cages and gentler slaughter makes people comfortable with using animals at all." },
+    { who: "Critics of utilitarianism", text: "Philosophers like Martha Nussbaum, and conservatives like Roger Scruton, reject weighing pains and pleasures as the core of ethics, for quite different reasons." },
+    { who: "Disability advocates", text: "Some of Singer’s views in Practical Ethics, on severely disabled newborns, are strongly contested and have drawn protests. You can accept his case for animals without accepting these." },
+  ],
+  india: "Singer reaches his conclusion through argument. Indian traditions of ahimsa, in Jain, Buddhist and Hindu thought, reached a similar place centuries earlier through non-harm and compassion. Both roads ask the same thing of the plate.",
+  sources: ["wikiAL", "princeton2023", "sepAnimals", "bentham1789", "tlycs"] as SourceId[],
+};
