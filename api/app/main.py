@@ -6,9 +6,11 @@ launch.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
@@ -300,7 +302,7 @@ def put_targets(body: TargetsIn, u: db.User = Depends(current_user), s: Session 
 
 @router.get("/me/export")
 def export(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
-    out = {"user": u.model_dump(), "exportedAt": db.now_iso()}
+    out = {"user": u.model_dump(exclude={"widget_token_hash"}), "exportedAt": db.now_iso()}
     for t in db.USER_TABLES:
         out[t.__tablename__] = [x.model_dump() for x in s.exec(select(t).where(t.user_id == u.id)).all()]
     return out
@@ -860,6 +862,10 @@ def suggestion_for(consumed: dict, targets: dict, has_b12: bool, logged_any: boo
 @router.get("/today")
 def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     parse_date(d)
+    return _day_summary(s, u, d)
+
+
+def _day_summary(s: Session, u: db.User, d: str) -> dict:
     recipes_by_id = {r["id"]: r for r in all_recipes(s, u.id)}
     states = recipe_states(s, u.id)
     allergies = profile_of(u).get("allergies", [])
@@ -892,6 +898,76 @@ def today(d: str = Query(..., alias="date"), u: db.User = Depends(current_user),
                   "text": f"You logged {len(logged)} of {len(meals)} planned meals." if meals else "No meals planned for this day yet."},
         "suggestion": suggestion_for(consumed, targets, has_b12, bool(logs)),
         "b12SourceSet": has_b12,
+    }
+
+
+# ---------------------------------------------------------------- Home Screen widget (iPhone, via Scriptable)
+# A widget can't use the browser's session cookie, so it gets its own read-only token. Only its sha256 is
+# stored; making a new token replaces the old one, and turning it off removes it.
+
+WIDGET_PREFIX = "ppw_"
+WIDGET_NUTRIENTS = ("protein", "energy", "fibre", "iron", "calcium")
+
+
+def _widget_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@router.get("/me/widget")
+def widget_status(u: db.User = Depends(current_user)):
+    return {"enabled": bool(u.widget_token_hash), "createdAt": u.widget_token_at}
+
+
+@router.post("/me/widget/token")
+def widget_token(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """New read-only widget token, shown once. Any earlier token stops working."""
+    token = WIDGET_PREFIX + secrets.token_urlsafe(24)
+    u.widget_token_hash, u.widget_token_at = _widget_hash(token), db.now_iso()
+    s.add(u)
+    s.commit()
+    return {"token": token, "createdAt": u.widget_token_at}
+
+
+@router.delete("/me/widget/token")
+def widget_revoke(u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    u.widget_token_hash = u.widget_token_at = None
+    s.add(u)
+    s.commit()
+    return {"enabled": False}
+
+
+def widget_user(authorization: Optional[str] = Header(None), s: Session = Depends(db.get_session)) -> db.User:
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    if not token.startswith(WIDGET_PREFIX) or len(token) > 100:
+        raise HTTPException(401, "Add your widget token from PlantPath > Profile > iPhone widget")
+    u = s.exec(select(db.User).where(db.User.widget_token_hash == _widget_hash(token))).first()
+    if not u:
+        raise HTTPException(401, "This widget token was replaced or turned off. Make a new one in Profile.")
+    return u
+
+
+@router.get("/widget/today")
+def widget_today(response: Response, tz: Optional[str] = None, u: db.User = Depends(widget_user),
+                 s: Session = Depends(db.get_session)):
+    """Small, read-only summary of today for a Home Screen widget."""
+    response.headers["Cache-Control"] = "no-store"
+    zone = push.valid_tz(tz or (u.settings or {}).get("tz"))
+    d = push.local_now(datetime.now(timezone.utc), zone).date().isoformat()
+    day = _day_summary(s, u, d)
+    nutrients = {}
+    for code in WIDGET_NUTRIENTS:
+        t = day["targets"].get(code, {})
+        nutrients[code] = {"eaten": day["consumed"].get(code, 0), "target": t.get("value"), "unit": t.get("unit"),
+                           "planned": day["planned"].get(code, 0)}
+    nxt = next((m for m in day["meals"] if m["id"] == day["nextMealId"]), None)
+    return {
+        "date": d, "tz": zone, "name": (profile_of(u).get("name") or "").strip()[:40] or None,
+        "nutrients": nutrients,
+        "meals": {"logged": day["recap"]["logged"], "planned": day["recap"]["planned"]},
+        "nextMeal": {"slot": nxt["slot"], "title": nxt["recipe"]["title"] if nxt["recipe"] else "Your own meal"} if nxt else None,
+        "powderProtein": day["powderProtein"],
+        "tip": day["suggestion"]["text"],
+        "updatedAt": db.now_iso(),
     }
 
 

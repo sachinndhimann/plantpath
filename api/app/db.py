@@ -60,6 +60,9 @@ class User(SQLModel, table=True):
     # Free trial: one per account. trial_until is a Unix time; trial_used_at marks it spent.
     trial_until: Optional[int] = None
     trial_used_at: Optional[str] = None
+    # Home Screen widget (Scriptable on iPhone): sha256 of a read-only token; the token itself is never stored.
+    widget_token_hash: Optional[str] = Field(default=None, index=True)
+    widget_token_at: Optional[str] = None
 
 
 class Meal(SQLModel, table=True):

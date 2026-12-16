@@ -918,3 +918,46 @@ def test_mens_health_reads_logged_days(client):
     statuses = {i["code"]: i["status"] for i in r["checklist"]}
     assert statuses["energy"] in {"on track", "getting there", "may need attention"}
     assert statuses["fat"] in {"on track", "getting there", "may need attention"}
+
+
+def test_widget_token_reads_today_and_can_be_replaced_or_turned_off(client):
+    h = hdr()
+    client.put("/me/profile", json=PROFILE, headers=h)
+    assert client.get("/me/widget", headers=h).json()["enabled"] is False
+    assert client.get("/widget/today").status_code == 401
+    assert client.get("/widget/today", headers={"Authorization": "Bearer ppw_nope"}).status_code == 401
+
+    tok = client.post("/me/widget/token", headers=h).json()["token"]
+    assert tok.startswith("ppw_")
+    assert client.get("/me/widget", headers=h).json()["enabled"] is True
+    w = {"Authorization": f"Bearer {tok}"}
+    tz = "Asia/Kolkata"
+    d = client.get("/widget/today", params={"tz": tz}, headers=w)
+    assert d.status_code == 200 and d.headers["cache-control"] == "no-store"
+    body = d.json()
+    assert body["name"] == "Asha" and body["nutrients"]["protein"]["target"] > 0
+    assert body["nutrients"]["protein"]["eaten"] == 0 and body["meals"]["logged"] == 0
+
+    # Logging shows up in the widget (widget uses the user's local date)
+    if not body["meals"]["planned"]:
+        client.post("/plan/generate", json={"start": body["date"]}, headers=h)
+    meal = client.get("/today", params={"date": body["date"]}, headers=h).json()["meals"][0]
+    client.post(f"/plan/meals/{meal['id']}/log", json={"status": "eaten"}, headers=h)
+    body = client.get("/widget/today", params={"tz": tz}, headers=w).json()
+    assert body["nutrients"]["protein"]["eaten"] == pytest.approx(meal["recipe"]["perServing"]["protein"], rel=0.02)
+    assert body["meals"]["logged"] == 1 and body["nextMeal"]["title"]
+
+    # The token is read-only: it can't be used as an app session
+    jar = dict(client.cookies)
+    client.cookies.clear()  # other tests may have left a signed-in session cookie
+    assert client.get("/me", headers=w).status_code == 401
+    client.cookies.update(jar)
+    # Export never contains the token hash
+    assert "widget_token_hash" not in client.get("/me/export", headers=h).json()["user"]
+
+    tok2 = client.post("/me/widget/token", headers=h).json()["token"]
+    assert client.get("/widget/today", headers=w).status_code == 401
+    w2 = {"Authorization": f"Bearer {tok2}"}
+    assert client.get("/widget/today", headers=w2).status_code == 200
+    client.delete("/me/widget/token", headers=h)
+    assert client.get("/widget/today", headers=w2).status_code == 401
