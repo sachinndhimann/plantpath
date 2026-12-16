@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMe } from "@/components/AppShell";
 import GoogleButton from "@/components/GoogleButton";
 import Icon from "@/components/Icon";
+import WidgetCard from "@/components/WidgetCard";
 import { Callout, ErrorState, LoadingBlock, Sheet, useToast } from "@/components/ui";
 import { api, clearApiCache, setGuest, useApi } from "@/lib/api";
 import { LANGS, useLang, useT } from "@/lib/i18n";
@@ -151,6 +152,8 @@ export default function ProfilePage() {
             </div>
           )}
         </section>
+
+        <WidgetCard />
 
         <section className="card stack-sm">
           <h2>Your data</h2>

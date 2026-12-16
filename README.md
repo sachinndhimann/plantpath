@@ -57,6 +57,11 @@ CI runs both on every pull request.
 - Targets are configurable and always cite where they come from (ICMR-NIN 2020 by default).
 - Sensitive inputs (weight, height) are optional, and users can export or delete everything.
 
+## iPhone widget
+
+Home Screen and Lock Screen widget for today's protein and nutrients, via the free Scriptable app and a
+read-only widget token (Profile > iPhone widget). No env vars needed. Setup and API: [docs/ios-widget](docs/ios-widget/README.md).
+
 ## Recipe photos
 
 Recipe cards show real photos listed in `web/recipe-photos.json`, keyed by recipe id.
