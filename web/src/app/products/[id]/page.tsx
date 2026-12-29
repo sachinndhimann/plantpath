@@ -6,6 +6,7 @@ import DishArt from "@/components/DishArt";
 import Icon from "@/components/Icon";
 import CityPicker, { useCity } from "@/components/CityPicker";
 import { DeliveryBadge, Price, ProductImage, packLabel } from "@/components/ProductCard";
+import ProductDirection from "@/components/ProductDirection";
 import ReportSheet from "@/components/ReportSheet";
 import { BackLink, Callout, ErrorState, LoadingBlock, useToast } from "@/components/ui";
 import { api, useApi } from "@/lib/api";
@@ -88,6 +89,7 @@ export default function ProductPage() {
             <div className="row"><button className="btn sm secondary" onClick={save}><Icon name="heart" size={16} stroke={p.saved ? "var(--danger)" : "currentColor"} /> {p.saved ? "Saved" : "Save"}</button>
               <button className="btn sm ghost" onClick={() => setReport(true)}><Icon name="alert" size={16} /> Report label issue</button></div>
           </section>
+          <ProductDirection p={p} />
           <section className="card stack-sm" aria-labelledby="deliv">
             <div className="row between"><h2 id="deliv">Delivery</h2><CityPicker /></div>
             <p><DeliveryBadge p={p} /></p>

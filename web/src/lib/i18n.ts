@@ -58,6 +58,7 @@ const PATTERNS: [RegExp, string, (m: RegExpMatchArray) => Record<string, string 
   [/^You logged (\d+) of (\d+) planned meals\.$/, "You logged {a} of {b} planned meals.", (m) => ({ a: m[1], b: m[2] })],
   [/^(\d+) plant-based (?:meal|meals) logged\.$/, "{a} plant-based meals logged.", (m) => ({ a: m[1] })],
   [/^You logged on (\d+) of 7 days, so it's still early to read patterns\.$/, "You logged on {a} of 7 days, so it's still early to read patterns.", (m) => ({ a: m[1] })],
+  [/^You logged on (\d+) of 7 days\. Add energy or protein to a few meals to see nutrient patterns\.$/, "You logged on {a} of 7 days. Add energy or protein to a few meals to see nutrient patterns.", (m) => ({ a: m[1] })],
   [/^A good base this week, with (\d+) (?:nutrient|nutrients) that may need attention\.$/, "A good base this week, with {a} that may need attention.", (m) => ({ a: m[1] })],
   [/^(.+) is on track with your estimate\.$/, "{a} is on track with your estimate.", (m) => ({ a: m[1] })],
 ];

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import DishArt from "./DishArt";
 import Icon from "./Icon";
+import LogChoiceSheet from "./LogChoiceSheet";
 import { Callout, LoadingBlock, ServingStepper, Sheet, useToast, ErrorState } from "./ui";
 import { api, useApi } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -62,7 +63,7 @@ export function MealCard({ meal, isNext, onChanged, compact, canLog = true, futu
         </div>
       )}
       {sheet === "log" && r && <LogSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} onOther={() => setSheet("own")} />}
-      {sheet === "own" && <OwnMealSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
+      {sheet === "own" && <LogChoiceSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
       {sheet === "swap" && <SwapSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
     </article>
   );
@@ -114,7 +115,7 @@ export function MealRow({ meal, isNext, onChanged }: { meal: Meal; isNext?: bool
         </button>
       </div>
       {sheet === "log" && r && <LogSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} onOther={() => setSheet("own")} />}
-      {sheet === "own" && <OwnMealSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
+      {sheet === "own" && <LogChoiceSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
       {sheet === "swap" && <SwapSheet meal={meal} onClose={() => setSheet(null)} onDone={() => { setSheet(null); onChanged(); }} />}
     </div>
   );
@@ -155,45 +156,6 @@ function LogSheet({ meal, onClose, onDone, onOther }: { meal: Meal; onClose: () 
         </div>
         {err && <Callout kind="danger">{err}</Callout>}
       </div>
-    </Sheet>
-  );
-}
-
-function OwnMealSheet({ meal, onClose, onDone }: { meal: Meal; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
-  const tr = useT();
-  const [label, setLabel] = useState("");
-  const [plant, setPlant] = useState(true);
-  const [kcal, setKcal] = useState("");
-  const [protein, setProtein] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    const nutrients: Nutrients = {};
-    if (kcal) nutrients.energy = Number(kcal);
-    if (protein) nutrients.protein = Number(protein);
-    try {
-      await api("/logs", { method: "POST", body: { date: meal.date, slot: meal.slot, label, plant, nutrients, portion: 1, mealId: meal.id } });
-      toast(tr("Logged as your own entry"));
-      onDone();
-    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }
-  return (
-    <Sheet title={tr("Log what you ate")} onClose={onClose}>
-      <form className="stack" onSubmit={save}>
-        <label className="field"><span>{tr("What was it?")}</span><input className="input" required value={label} onChange={(e) => setLabel(e.target.value)} placeholder={tr("e.g. Idli sambar from the canteen")} maxLength={80} /></label>
-        <label className="row"><input type="checkbox" checked={plant} onChange={(e) => setPlant(e.target.checked)} style={{ width: 20, height: 20, accentColor: "var(--leaf)" }} /> {tr("It was plant-based")}</label>
-        <div className="form-grid">
-          <label className="field"><span>{tr("Energy (optional)")}</span><input className="input" inputMode="numeric" type="number" min={0} max={5000} value={kcal} onChange={(e) => setKcal(e.target.value)} placeholder={tr("kcal")} /></label>
-          <label className="field"><span>{tr("Protein (optional)")}</span><input className="input" inputMode="decimal" type="number" min={0} max={300} step="0.1" value={protein} onChange={(e) => setProtein(e.target.value)} placeholder={tr("g")} /></label>
-        </div>
-        <p className="tiny muted">{tr("Saved as a “user entry”. Leave the numbers blank if you’re not sure; we won’t guess them.")}</p>
-        {err && <Callout kind="danger">{err}</Callout>}
-        <button className="btn" disabled={busy || !label.trim()}>{tr("Save")}</button>
-      </form>
     </Sheet>
   );
 }

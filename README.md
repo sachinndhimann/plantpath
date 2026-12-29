@@ -53,6 +53,8 @@ CI runs both on every pull request.
 - Consumed nutrition comes only from what the user logs (eaten, partly eaten, skipped, ate something else), not from the plan.
 - Language is supportive ("may need attention", "You logged 2 of 3 planned meals"). No streaks or grades.
   Nutrient status waits for at least 3 logged days.
+- Direction, not purity (`api/app/direction.py`). Meals are logged as all, mostly, partly or not plant-based, and an arrow
+  compares the last 7 days with the person's own previous 4 weeks (or their stated starting point), never with 100%.
 - No dosing or supplement recommendations. Supplement logging records what the user already takes.
 - Targets are configurable and always cite where they come from (ICMR-NIN 2020 by default).
 - Sensitive inputs (weight, height) are optional, and users can export or delete everything.

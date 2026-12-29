@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlmodel import Session, delete, select
 
-from . import auth, billing, community, community_api, db, labels, privacy, push
+from . import auth, billing, community, community_api, db, direction, labels, privacy, push
 from .affiliate import affiliate_url
 from .availability import delivery_view
 from .data.cities import CITIES, CITY_BY_NAME
@@ -256,6 +256,7 @@ class SettingsIn(BaseModel):
     weeklyRecap: Optional[bool] = None  # Sunday evening nudge
     tz: Optional[str] = None  # IANA name from the device, e.g. "Asia/Kolkata"
     city: Optional[str] = None  # a name from /cities; "" clears it
+    startLevel: Optional[direction.PlantLevel] = None  # where they started from, in their own words
 
 
 @router.get("/cities")
@@ -772,7 +773,7 @@ def meal_log(mid: int, body: MealLogIn, u: db.User = Depends(current_user), s: S
         st = s.get(db.RecipeState, (u.id, r["id"]))
         per = compute_recipe(r, None, st.subs if st else None)["perServing"]
         s.add(db.Log(user_id=u.id, date=m.date, slot=m.slot, meal_id=m.id, recipe_id=r["id"], label=r["title"],
-                     portion=m.portion, plant=True, nutrients=rounded(scale_nutrients(per, m.portion)),
+                     portion=m.portion, plant=True, plant_level="all", nutrients=rounded(scale_nutrients(per, m.portion)),
                      source="Food table estimate"))
     s.add(m)
     s.commit()
@@ -786,6 +787,7 @@ class FreeLogIn(BaseModel):
     label: str = Field("", max_length=80)
     portion: float = Field(1, gt=0, le=5)
     plant: bool = True
+    plantLevel: Optional[direction.PlantLevel] = None  # wins over `plant` when given
     nutrients: dict[str, float] = {}
     mealId: Optional[int] = None  # logging "ate something else" for a planned meal
 
@@ -797,11 +799,15 @@ def add_log(body: FreeLogIn, u: db.User = Depends(current_user), s: Session = De
         r = recipe_or_404(s, u.id, body.recipeId)
         per = compute_recipe(r)["perServing"]
         nutrients, label, source, plant = rounded(scale_nutrients(per, body.portion)), r["title"], "Food table estimate", True
+        level = "all"
     else:
         if not body.label.strip():
             raise HTTPException(400, "Give the food a name")
         nutrients = {k: v for k, v in body.nutrients.items() if k in NUTRIENTS and v >= 0}
         label, source, plant = body.label.strip(), "User entry", body.plant
+        level = body.plantLevel
+        if level:
+            plant = level == "all"
     if body.mealId:
         m = _meal_or_404(s, u, body.mealId)
         _clear_meal_log(s, u, m)
@@ -809,10 +815,12 @@ def add_log(body: FreeLogIn, u: db.User = Depends(current_user), s: Session = De
         s.add(m)
         s.commit()
     lg = db.Log(user_id=u.id, date=body.date, slot=body.slot, meal_id=body.mealId, recipe_id=body.recipeId,
-                label=label, portion=body.portion, plant=plant, nutrients=nutrients, source=source)
+                label=label, portion=body.portion, plant=plant, plant_level=level, nutrients=nutrients, source=source)
     s.add(lg)
     s.commit()
-    return {"id": lg.id}
+    s.refresh(lg)
+    seen = _direction(s, u, parse_date(body.date))["recent"]
+    return {"id": lg.id, "direction": next((r["direction"] for r in seen if r["id"] == lg.id), None)}
 
 
 @router.delete("/logs/{lid}")
@@ -828,6 +836,21 @@ def delete_log(lid: int, u: db.User = Depends(current_user), s: Session = Depend
     s.delete(lg)
     s.commit()
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- direction
+
+def _direction(s: Session, u: db.User, end: date) -> dict:
+    first, _ = direction.window(end)
+    logs = s.exec(select(db.Log).where(db.Log.user_id == u.id, db.Log.date >= first.isoformat(),
+                                       db.Log.date <= end.isoformat())).all()
+    return direction.summarise(list(logs), end, (u.settings or {}).get("startLevel"))
+
+
+@router.get("/direction")
+def get_direction(end: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
+    """This week's choices against the person's own usual. Free for everyone; never a purity score."""
+    return _direction(s, u, parse_date(end))
 
 
 # ---------------------------------------------------------------- today
@@ -1517,6 +1540,7 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
     series = []
     total: dict = {}
     logged_days = 0
+    nutrition_days = 0  # days with at least one entry that has numbers; a blank honest entry isn't zero intake
     sups = list(s.exec(select(db.Supplement).where(db.Supplement.user_id == u.id)).all())
     for i in range(days):
         dd = (start_d + timedelta(days=i)).isoformat()
@@ -1529,17 +1553,19 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
             if pw:
                 n = add_nutrients(n, {"protein": pw})
             logged_days += 1
-            total = add_nutrients(total, n)
+            if any(lg.nutrients for lg in day_logs):
+                nutrition_days += 1
+                total = add_nutrients(total, n)
         series.append({"date": dd, "energy": round(n.get("energy", 0)), "protein": round(n.get("protein", 0), 1),
                        "logged": bool(day_logs)})
-    avg = rounded(scale_nutrients(total, 1 / logged_days)) if logged_days else {}
+    avg = rounded(scale_nutrients(total, 1 / nutrition_days)) if nutrition_days else {}
     coverage = []
     for code in ["protein", "fibre", "iron", "calcium", "zinc", "b12", "vitd", "ala"]:
         t = targets[code]["value"]
         v = avg.get(code, 0)
         ratio = v / t if t else 0
         # Judging intake from one or two partly logged days would be misleading.
-        status = ("no data" if not logged_days else "too early to tell" if logged_days < MIN_DAYS_FOR_STATUS
+        status = ("no data" if not nutrition_days else "too early to tell" if nutrition_days < MIN_DAYS_FOR_STATUS
                   else "on track" if ratio >= 0.9 else "getting there" if ratio >= 0.6 else "may need attention")
         coverage.append({"code": code, "label": NUTRIENTS[code]["label"], "avg": v, "target": t,
                          "unit": NUTRIENTS[code]["unit"], "status": status, "targetSource": targets[code]["source"]})
@@ -1547,7 +1573,7 @@ def progress(end: str, days: int = Query(7, ge=1, le=billing.PRO_HISTORY_DAYS), 
     weights = s.exec(select(db.Weight).where(db.Weight.user_id == u.id).order_by(db.Weight.date)).all()
     return {
         "series": series, "targets": {"energy": targets["energy"], "protein": targets["protein"]},
-        "coverage": coverage, "loggedDays": logged_days, "days": days,
+        "coverage": coverage, "loggedDays": logged_days, "nutritionDays": nutrition_days, "days": days,
         "consistency": {"logged": len([m for m in meals if m.status != "planned"]), "planned": len(meals)},
         "plantMeals": len([lg for lg in logs if lg.plant]), "plannedPlantMeals": len(planned),
         "b12SourceSet": _has_b12_source(s, u),
@@ -1568,6 +1594,12 @@ WEEK_TIPS = {
 }
 
 
+def early_headline(logged: int) -> str:
+    if logged >= MIN_DAYS_FOR_STATUS:  # enough days, but too few entries with numbers to average
+        return f"You logged on {logged} of 7 days. Add energy or protein to a few meals to see nutrient patterns."
+    return f"You logged on {logged} of 7 days, so it's still early to read patterns."
+
+
 @router.get("/recap/week")
 def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depends(db.get_session)):
     """The last seven days in plain words: what went well, what may need attention, one practical step.
@@ -1584,7 +1616,7 @@ def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depend
         wins.append(f"{p['plantMeals']} plant-based {'meal' if p['plantMeals'] == 1 else 'meals'} logged.")
     if p["b12SourceSet"]:
         wins.append("A B12 source is set up.")
-    enough = logged >= MIN_DAYS_FOR_STATUS
+    enough = p["nutritionDays"] >= MIN_DAYS_FOR_STATUS
     if enough:
         for c in p["coverage"]:
             if c["status"] == "on track":
@@ -1606,7 +1638,7 @@ def recap_week(end: str, u: db.User = Depends(current_user), s: Session = Depend
     if not logged:
         headline = "Nothing logged in the last 7 days."
     elif not enough:
-        headline = f"You logged on {logged} of 7 days, so it's still early to read patterns."
+        headline = early_headline(p["loggedDays"])
     elif watch:
         headline = f"A good base this week, with {len(watch)} {'nutrient' if len(watch) == 1 else 'nutrients'} that may need attention."
     else:
@@ -1629,7 +1661,7 @@ def mens_health(end: str, u: db.User = Depends(current_user), s: Session = Depen
     7-day checklist from the person's own logs. Rule-based and educational: never a diagnosis.
     Free for everyone (it uses the 7-day window)."""
     p = progress(end=end, days=7, u=u, s=s)
-    logged = p["loggedDays"]
+    logged = p["nutritionDays"]  # days with numbers to average
     enough = logged >= MIN_DAYS_FOR_STATUS
     cov = {c["code"]: c for c in p["coverage"]}
     targets = compute_targets(u.profile, u.target_overrides)
@@ -1674,16 +1706,16 @@ def mens_health(end: str, u: db.User = Depends(current_user), s: Session = Depen
                   "detail": "Supplement logged" if has_d else "Sunlight isn't tracked; a blood test tells you more",
                   "status": "on track" if has_d else "check with a test"})
     watch = [i for i in items if i["status"] == "may need attention"]
-    if not logged:
+    if not p["loggedDays"]:
         headline = "Log a few days of meals and your checklist will fill in."
     elif not enough:
-        headline = f"You logged on {logged} of 7 days, so it's still early to read patterns."
+        headline = early_headline(p["loggedDays"])
     elif watch:
         headline = f"Mostly a good base, with {len(watch)} {'thing' if len(watch) == 1 else 'things'} worth a look."
     else:
         headline = "Your logged week covers the basics for hormone health."
     return {
-        "end": end, "loggedDays": logged, "enoughData": enough, "isMan": (u.profile or {}).get("refGroup") == "man",
+        "end": end, "loggedDays": p["loggedDays"], "enoughData": enough, "isMan": (u.profile or {}).get("refGroup") == "man",
         "headline": headline, "checklist": items,
         "summary": MH.SUMMARY, "nutrients": MH.NUTRIENTS, "lifestyle": MH.LIFESTYLE,
         "symptoms": MH.SYMPTOMS, "bloodTests": MH.BLOOD_TESTS, "bloodTestNote": MH.BLOOD_TEST_NOTE,

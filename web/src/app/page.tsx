@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMe } from "@/components/AppShell";
+import DirectionCard from "@/components/DirectionCard";
 import DishArt from "@/components/DishArt";
 import Icon from "@/components/Icon";
 import { MealRow } from "@/components/MealCard";
@@ -9,6 +10,7 @@ import { useApi } from "@/lib/api";
 import { useT, useTS } from "@/lib/i18n";
 import { LOCALE, useLang } from "@/lib/i18n";
 import { dayLabel, fmtNum, localISO, parseLocal } from "@/lib/format";
+import type { Direction } from "@/lib/direction";
 import type { Meal, Nutrients, Targets } from "@/lib/types";
 
 type Today = {
@@ -61,12 +63,13 @@ export default function Home() {
   const today = localISO();
   const { data, error, loading, reload } = useApi<Today>(`/today?date=${today}`);
   const { data: week, reload: reloadWeek } = useApi<Week>(`/progress?end=${today}&days=7`);
+  const { data: dir, reload: reloadDir } = useApi<Direction>(`/direction?end=${today}`);
 
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !data) return <LoadingBlock rows={4} />;
   if (!data) return null;
 
-  const refresh = () => { void reload(); void reloadWeek(); };
+  const refresh = () => { void reload(); void reloadWeek(); void reloadDir(); };
   const c = data.consumed, p = data.planned, t = data.targets;
   const evening = new Date().getHours() >= 19;
   const allLogged = data.meals.length > 0 && data.recap.logged === data.meals.length;
@@ -92,6 +95,8 @@ export default function Home() {
         </div>
         <Link href="/plan" className="pill"><Icon name="leaf" size={16} /> {tr(PACE[me?.profile?.pace ?? ""] ?? "My plan")} <Icon name="chev" size={14} /></Link>
       </div>
+
+      {dir && <div style={{ marginBottom: 18 }}><DirectionCard data={dir} onChanged={refresh} /></div>}
 
       <div className="dash">
         <section className="card ringcard" aria-labelledby="ring-h">

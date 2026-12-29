@@ -23,7 +23,7 @@ def notice() -> dict:
         "minAge": 18,
         "collect": [
             {"what": "Profile you enter", "detail": "Name, eating pattern, goals, age range, optional height and weight, activity, meals per day, cooking time, budget, household size, cuisines, dislikes, allergies, iodised salt."},
-            {"what": "What you log", "detail": "Meals eaten, weight entries, supplements, pantry, saved products and your own recipes."},
+            {"what": "What you log", "detail": "Meals eaten and how plant-based they were, your starting point if you set one, weight entries, supplements, pantry, saved products and your own recipes."},
             {"what": "Account details", "detail": "If you sign in with Google: your email, name and picture. Guests are identified by a random id stored on your device."},
             {"what": "City (optional)", "detail": "The city you pick. If you use current location, your device works out the nearest city and only the city name is sent. Coordinates never leave your device."},
             {"what": "Reminders (optional)", "detail": "If you turn reminders on, we store your device's push address (given by your browser) and your reminder time. Notifications are delivered through your browser's push service, such as Google, Apple or Mozilla."},

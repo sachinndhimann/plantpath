@@ -88,7 +88,8 @@ class Log(SQLModel, table=True):
     recipe_id: Optional[str] = None
     label: str
     portion: float = 1
-    plant: bool = True
+    plant: bool = True  # fully plant-based
+    plant_level: Optional[str] = None  # all | most | some | none (see direction.py); None on older logs
     nutrients: dict = Field(default_factory=dict, sa_column=Column(JSON))
     source: str = "Food table estimate"
     logged_at: str = Field(default_factory=now_iso)
