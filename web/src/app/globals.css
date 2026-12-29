@@ -768,3 +768,19 @@ select.chip { appearance: auto; padding-right: 10px; color: inherit; }
 .cvideo-prev video { width: 100%; max-height: 60vh; border-radius: 14px; background: #111; }
 .cbox { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; cursor: pointer; min-height: 40px; }
 .cbox input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--leaf); }
+
+/* ---------------- Direction (arrow against your own usual) ---------------- */
+.direction { display: grid; gap: 14px; }
+.dir-top { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; align-items: center; }
+.dir-arrow { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; align-self: start; background: var(--cream-2); color: var(--ink-2); }
+.dir-arrow.forward, .dir-arrow.steady, .dir-arrow.none { background: var(--leaf-soft); color: var(--leaf-dark); }
+.dir-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (min-width: 900px) { .dir-top { grid-template-columns: 56px minmax(0, 1fr) auto; } .dir-acts { grid-column: auto; } }
+.dirbadge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--cream-2); color: var(--ink-2); }
+.dirbadge.forward { background: var(--leaf-soft); color: var(--leaf-dark); }
+.dir-list { list-style: none; margin: 0; padding: 0; }
+.dir-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.levels { border: 0; margin: 0; padding: 0; gap: 8px; }
+.levels legend { font-weight: 500; font-size: 14px; padding: 0; margin-bottom: 8px; }
+.levels label { padding: 10px 14px; border-radius: 14px; }
+.linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--leaf-dark); font-weight: 600; text-decoration: underline; cursor: pointer; }

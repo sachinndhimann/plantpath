@@ -2,10 +2,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useMe } from "@/components/AppShell";
+import DirectionCard from "@/components/DirectionCard";
 import WeekRecap from "@/components/WeekRecap";
 import Icon from "@/components/Icon";
 import { Callout, ErrorState, LoadingBlock, ReviewNote, useToast } from "@/components/ui";
 import { api, isProRequired, useApi } from "@/lib/api";
+import type { Direction } from "@/lib/direction";
 import { dayLabel, localISO } from "@/lib/format";
 
 type Progress = {
@@ -40,7 +42,9 @@ export default function ProgressPage() {
   const [days, setDays] = useState(7);
   const pro = me?.plan === "pro";
   const { data, error, loading, reload } = useApi<Progress>(`/progress?end=${localISO()}&days=${pro ? days : 7}`);
+  const { data: dir, reload: reloadDir } = useApi<Direction>(`/direction?end=${localISO()}`);
   const [kg, setKg] = useState("");
+  const [rev, setRev] = useState(0); // refreshes the recap after a choice is logged or removed
   if (error && !data && !isProRequired(error)) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !data) return <LoadingBlock rows={4} />;
   if (!data) return null;
@@ -53,7 +57,8 @@ export default function ProgressPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 18 }}><WeekRecap /></div>
+      {dir && <div style={{ marginBottom: 18 }}><DirectionCard data={dir} detail onChanged={() => { void reloadDir(); void reload(); setRev((n) => n + 1); }} /></div>}
+      <div style={{ marginBottom: 18 }}><WeekRecap key={rev} /></div>
       <div className="page-head">
         <div><h1>Progress</h1><p className="muted">The last {data.days} days, from what you logged. Planned meals don&apos;t count until you log them.</p></div>
         <div className="seg" role="group" aria-label="Time range">
